@@ -5,28 +5,55 @@ import torch
 from torch.fx.graph import CodeGen
 from interp_harness.core.sites import find_sites 
 
-def add_taps(ep, n_layers, wanted):
-    """Return a runnable model that outputs (logits, *tapped_activations) for the given sites."""
+
+def rewrite(ep, n_layers, taps=(), patches=()):
+    """
+    Build a plain GraphModule with taps and patch points 
+
+    forward(input_ids, attention_mask, *patch_args) -> (logits, *tapped)
+    patch_args = (value, mask) per patch, in order. value: site-shaped tensor;
+    mask: bool, broadcastable, e.g. (1, seq, 1). Taps return post-patch values.
+    """
 
     src = ep.module()
     sites = find_sites(src.graph, n_layers)
-    taps = [sites[key] for key in wanted]
+    tap_nodes = [sites[k] for k in taps]
+    patch_at = {sites[k]: k for k in patches}
+    last_ph = [n for n in src.graph.nodes if n.op == "placeholder"][-1]
 
     new = torch.fx.Graph()
     new._codegen = CodeGen()
-    env = {}
+    env, patch_inputs = {}, {}
+
     for node in src.graph.nodes:
         if node.op == "output":
             orig = node.args[0]
             orig = list(orig) if isinstance(orig, (tuple, list)) else [orig]
-            new.output(tuple(env[n] for n in orig + taps))
-        else:
-            env[node] = new.node_copy(node, lambda n: env[n])
+            tap_out = [env[t] for t in tap_nodes]          # what we actually return
+            new.output(tuple([env[n] for n in orig] + tap_out))
+            continue
+        
+        env[node] = new.node_copy(node, lambda n: env[n])
 
+        if node is last_ph: 
+            for layer, name in patches:
+                v = new.placeholder(f"patch_{layer}_{name}")
+                m = new.placeholder(f"patch_mask_{layer}_{name}")
+                patch_inputs[(layer, name)] = (v, m)
+
+        if node in patch_at:     
+            v, m = patch_inputs[patch_at[node]]
+            env[node] = new.call_function(torch.ops.aten.where.self, (m, v, env[node]))
+    
     gm = torch.fx.GraphModule(src, new)
     gm.graph.lint()
 
-    for t in taps:
+    for t in tap_out:
         if re.search(rf"\b{t.name} = None", gm.code):
-            raise RuntimeError(f"Tap {t.name} is freed before return")
+            raise RuntimeError(f"tap {t.name} is freed before return")
     return gm
+
+
+def add_taps(ep, n_layers, wanted):
+    """Taps only (kept so existing tests keep working)."""
+    return rewrite(ep, n_layers, taps=wanted)
