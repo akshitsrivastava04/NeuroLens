@@ -19,5 +19,6 @@ def lm(request):
     model = AutoModelForCausalLM.from_pretrained(request.param, dtype=torch.float32).eval()
     yield tok, model
     del model
-    gc.collect()  
+    torch._dynamo.reset()   # drop compiled graphs (and their weight references)
+    gc.collect() 
     

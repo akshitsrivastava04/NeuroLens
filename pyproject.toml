@@ -3,7 +3,7 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "interp-harness"
+name = "neuro-lens"
 version = "0.0.1"
 description = "Hook-free mechanistic interpretability harness built on graph rewriting"
 readme = "README.md"
@@ -25,6 +25,7 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+log_level = "WARNING"
 
 [tool.ruff]
 line-length = 100

@@ -4,7 +4,7 @@ from tests.conftest import ATOL
 def test_run_taps_match_hf(lm):
     tok, model = lm 
     h = Harness(model, tok)
-    n = h.n_layer
+    n = h.n_layers
     taps = [(i, "resid_post") for i in range(n-1)]
     logits, acts = h.run("The capital of India is", taps=taps)
 
@@ -17,7 +17,7 @@ def test_run_taps_match_hf(lm):
 def test_last_position_patch_respects_casuality(lm):
     tok, model = lm 
     h = Harness(model, tok)
-    site = (h.n_layer // 2, "resid_post")
+    site = (h.n_layers // 2, "resid_post")
 
     _, clean = h.run("The capital of India is", taps=[site])
     corrupt_logits, _ = h.run("The capital of Spain is")

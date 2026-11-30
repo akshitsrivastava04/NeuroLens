@@ -6,7 +6,7 @@ from torch.fx.graph import CodeGen
 from interp_harness.core.sites import find_sites 
 
 
-def rewrite(ep, n_layers, taps=(), patches=()):
+def rewrite(ep, n_layers, taps=(), patches=(), adds=()):
     """
     Build a plain GraphModule with taps and patch points 
 
@@ -19,11 +19,12 @@ def rewrite(ep, n_layers, taps=(), patches=()):
     sites = find_sites(src.graph, n_layers)
     tap_nodes = [sites[k] for k in taps]
     patch_at = {sites[k]: k for k in patches}
+    add_at = {sites[k]: k for k in adds}
     last_ph = [n for n in src.graph.nodes if n.op == "placeholder"][-1]
 
     new = torch.fx.Graph()
     new._codegen = CodeGen()
-    env, patch_inputs = {}, {}
+    env, patch_inputs, add_inputs = {}, {}, {}
 
     for node in src.graph.nodes:
         if node.op == "output":
@@ -44,9 +45,16 @@ def rewrite(ep, n_layers, taps=(), patches=()):
                 m = new.placeholder(f"patch_mask_{layer}_{name}")
                 patch_inputs[(layer, name)] = (v, m)
 
+            for layer, name in adds:
+                add_inputs[(layer, name)] = new.placeholder(f"add_{layer}_{name}")
+
         if node in patch_at:     
             v, m = patch_inputs[patch_at[node]]
             env[node] = new.call_function(torch.ops.aten.where.self, (m, v, env[node]))
+
+        if node in add_at: 
+            a = add_inputs[add_at[node]]
+            env[node] = new.call_function(torch.ops.aten.add.Tensor, (env[node], a))
     
     gm = torch.fx.GraphModule(src, new)
     gm.graph.lint()

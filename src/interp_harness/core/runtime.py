@@ -8,41 +8,47 @@ class Harness:
     def __init__(self, model, tokenizer, compile=False):
         self.model = model.eval()
         self.tok = tokenizer
-        self.n_layer = model.config.num_hidden_layers
+        self.n_layers = model.config.num_hidden_layers
         self.hidden = model.config.hidden_size
         self.compile = compile 
         self._ep = None 
         self._programs = {}
 
-    def _program(self, taps, patch_sites, ids, mask):
+    def _mask(self, seq, positions):
+        m = torch.zeros(1, seq, 1, dtype=torch.bool)
+        if positions is None:
+            m[:] = True
+        else:
+            m[0, positions, 0] = True
+        return m 
+
+    def _program(self, taps, patch_sites, add_sites, ids, mask):
         if self._ep is None: 
             self._ep = capture(self.model, ids, mask, dynamic_seq=True)
-        key = (tuple(taps), tuple(patch_sites))
+        key = (tuple(taps), tuple(patch_sites), tuple(add_sites))
         if key not in self._programs:
-            gm = rewrite(self._ep, self.n_layer, taps=list(taps), patches=list(patch_sites))
+            gm = rewrite(self._ep, self.n_layers, taps=list(taps), patches=list(patch_sites), adds=list(add_sites))
             self._programs[key] = torch.compile(gm, fullgraph=True) if self.compile else gm 
         return self._programs[key]
 
     @torch.no_grad()
-    def run(self, prompt, taps=(), patches=None):
+    def run(self, prompt, taps=(), patches=None, adds=None):
         """patches : {(layer, site): (value, positions)}; positions=None means all tokens"""
-        patches = patches or {}
+        patches, adds = patches or {}, adds or {}
         enc = self.tok(prompt, return_tensors="pt")
         ids, mask = enc["input_ids"], enc["attention_mask"]
         seq = ids.shape[1]
 
-        patch_sites = list(patches)
-        args = []
+        patch_sites, add_sites, args = list(patches), list(adds), []
         for site in patch_sites: 
             value, positions = patches[site]
-            m = torch.zeros(1, seq, 1, dtype=torch.bool)
-            if positions is None:
-                m[:] = True
-            else: 
-                m[0, positions, 0] = True
-            args += [value, m]
+            args+= [value, self._mask(seq, positions)]
 
-        prog = self._program(taps, patch_sites, ids, mask)
+        for site in add_sites:
+            vec, positions = adds[site]
+            args.append(self._mask(seq, positions).to(vec.dtype) * vec)
+
+        prog = self._program(taps, patch_sites, add_sites, ids, mask)
         logits, *acts = prog(ids, mask, *args)
         return logits, dict(zip(taps, acts))
     
