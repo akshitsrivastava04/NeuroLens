@@ -31,6 +31,19 @@ class Harness:
             self._programs[key] = torch.compile(gm, fullgraph=True) if self.compile else gm 
         return self._programs[key]
 
+    def forward_with_deltas(self, prompt, taps, add_sites):
+        """
+        Forwarrd with zero-valued, grad-enabled add inputs at `add_sites`
+        """
+
+        enc = self.tok(prompt, return_tensors="pt")
+        ids, mask = enc["input_ids"], enc["attention_mask"]
+        seq = ids.shape[1]
+        deltas = {s: torch.zeros(1, seq, self.hidden, requires_grad=True) for s in add_sites}
+        prog = self._program(taps, [], add_sites, ids, mask)
+        logits, *acts = prog(ids, mask, *deltas.values())
+        return logits, dict(zip(taps, acts)), deltas 
+    
     @torch.no_grad()
     def run(self, prompt, taps=(), patches=None, adds=None):
         """patches : {(layer, site): (value, positions)}; positions=None means all tokens"""
@@ -53,22 +66,17 @@ class Harness:
         return logits, dict(zip(taps, acts))
 
     def run_with_grad(self, prompt, sites, metric):
-        """Gradient of a scaler metric w.r.t activations at `sites`"""
+        """Gradient of a scalar metric w.r.t. activations at `sites`.
 
-        enc = self.tok(prompt, return_tensors="pt")
-        ids, mask = enc["input_ids"], enc["attention_mask"]
-        seq = ids.shape[1]
-
-        deltas = [torch.zeros(1, seq, self.hidden, requires_grad = True) for _ in sites]
-        prog = self._program(sites, [], sites, ids, mask)
-        logits, *acts = prog(ids, mask, *deltas)
-
+        metric: function logits -> scalar tensor.
+        Returns (metric value, {site: activation}, {site: d metric / d activation}).
+        """
+        logits, acts, deltas = self.forward_with_deltas(prompt, sites, sites)
         value = metric(logits)
-        grads = torch.autograd.grad(value, deltas)
+        grads = torch.autograd.grad(value, list(deltas.values()))
         return (
             value.detach(),
-            {s: a.detach() for s, a in zip(sites, acts)},
+            {s: a.detach() for s, a in acts.items()},
             dict(zip(sites, grads)),
-        )
-
+            )
     
