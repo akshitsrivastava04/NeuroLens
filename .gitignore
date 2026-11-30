@@ -6,4 +6,4 @@ __pycache__/
 graph_dump.txt
 activations/
 *.pt
-*.safetensors
+*.safetensorsscratch/
