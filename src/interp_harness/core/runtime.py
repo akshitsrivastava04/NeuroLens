@@ -6,7 +6,7 @@ class Harness:
     """User facing entry point: prompts in, logits + named activations out."""
 
     def __init__(self, model, tokenizer, compile=False):
-        self.model = model.eval()
+        self.model = model.eval().requires_grad_(False)
         self.tok = tokenizer
         self.n_layers = model.config.num_hidden_layers
         self.hidden = model.config.hidden_size
@@ -51,4 +51,24 @@ class Harness:
         prog = self._program(taps, patch_sites, add_sites, ids, mask)
         logits, *acts = prog(ids, mask, *args)
         return logits, dict(zip(taps, acts))
+
+    def run_with_grad(self, prompt, sites, metric):
+        """Gradient of a scaler metric w.r.t activations at `sites`"""
+
+        enc = self.tok(prompt, return_tensors="pt")
+        ids, mask = enc["input_ids"], enc["attention_mask"]
+        seq = ids.shape[1]
+
+        deltas = [torch.zeros(1, seq, self.hidden, requires_grad = True) for _ in sites]
+        prog = self._program(sites, [], sites, ids, mask)
+        logits, *acts = prog(ids, mask, *deltas)
+
+        value = metric(logits)
+        grads = torch.autograd.grad(value, deltas)
+        return (
+            value.detach(),
+            {s: a.detach() for s, a in zip(sites, acts)},
+            dict(zip(sites, grads)),
+        )
+
     
