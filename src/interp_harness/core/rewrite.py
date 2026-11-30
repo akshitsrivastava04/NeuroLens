@@ -32,6 +32,9 @@ def rewrite(ep, n_layers, taps=(), patches=()):
             tap_out = [env[t] for t in tap_nodes]          # what we actually return
             new.output(tuple([env[n] for n in orig] + tap_out))
             continue
+
+        if node.op == "call_module" and node.target == "_guards_fn":
+            continue
         
         env[node] = new.node_copy(node, lambda n: env[n])
 
