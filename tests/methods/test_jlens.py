@@ -55,3 +55,17 @@ def test_save_load_roundtrip(tmp_path):
     assert set(back) == {0, 5}
     for l in J:
         assert torch.equal(back[l], J[l])
+
+def test_batched_rows_match_single_rows(lm):
+    tok, model = lm
+    h = Harness(model, tok)
+    layers = [0, h.n_layers // 2]
+    rows = [0, 7, 42, 100]
+    single, n1 = jacobian_sums(h, PROMPT, layers, rows, batch_rows=1)
+    batched, n2 = jacobian_sums(h, PROMPT, layers, rows, batch_rows=3) 
+    assert n1 == n2
+    for l in layers:
+        err = (batched[l] - single[l]).abs().max()
+        scale = single[l].abs().max()
+        print(f"layer {l}: max err {err.item():.2e}, scale {scale.item():.2e}")
+        assert err <= 1e-4 * scale, (l, err.item(), scale.item())

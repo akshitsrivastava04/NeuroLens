@@ -5,7 +5,7 @@ import time
 from interp_harness.methods.lenses import _norm_and_unembed
 from safetensors.torch import load_file, save_file
 
-def jacobian_sums(h, prompt, layers, rows=None):
+def jacobian_sums(h, prompt, layers, rows=None, batch_rows=1):
     """
     For one prompt and each layer l: 
         S_l[k, :] = sum_t, sum_{t` >= t} d h_final[t', k]/ d h_l[t, :]
@@ -20,19 +20,31 @@ def jacobian_sums(h, prompt, layers, rows=None):
     T = out.shape[0]
     rows = list(range(h.hidden)) if rows is None else list(rows)
     S = {l: torch.zeros(len(rows), h.hidden, device=h.device) for l in layers}
+    inputs = list(deltas.values())
 
-    for r, k in enumerate(rows):
-        grads = torch.autograd.grad(out[:, k].sum(), list(deltas.values()), retain_graph=True)
-        for l, g in zip(layers, grads): 
-            S[l][r] = g[0].sum(0)
+    for start in range(0, len(rows), batch_rows):
+        chunk = rows[start:start + batch_rows]
+        B = len(chunk)
+        if B == 1: 
+            grads = torch.autograd.grad(out[:, chunk[0]].sum(),  inputs, retain_graph=True)
+            grads = [g.unsqueeze(0) for g in grads] 
+        else: 
+            cot = torch.zeros(B, *out.shape, device=out.device, dtype=out.dtype)
+            cot[torch.arange(B), :, torch.tensor(chunk)] = 1.0
+            grads = torch.autograd.grad(
+                out, inputs, grad_outputs=cot, retain_graph=True, is_grads_batched=True
+            )
+        for l, g in zip(layers, grads):
+            S[l][start:start + B] = g[:, 0].sum(1)
+
     return S, T * (T + 1) // 2
 
-def fit_jlens(h, prompts, layers, rows=None, verbose=False):
+def fit_jlens(h, prompts, layers, rows=None, batch_rows=1, verbose=False):
     """Mean Jacobian per layer, averaged uniformly over all (t, t` >= t) pairs of all prompts"""
 
     total, pairs, t0 = None, 0, time.time()
     for i, p in enumerate(prompts):
-        S, n = jacobian_sums(h, p, layers, rows)
+        S, n = jacobian_sums(h, p, layers, rows, batch_rows)
         total = S if total is None else {l: total[l] + S[l] for l in layers}
         pairs += n 
         if verbose: 
