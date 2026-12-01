@@ -1,7 +1,8 @@
 import torch
 from interp_harness.core.runtime import Harness
-from interp_harness.methods.jlens import jacobian_sums, jlens_decode, jlens_vector
+from interp_harness.methods.jlens import jacobian_sums, jlens_decode, jlens_vector, save_jlens, load_jlens
 from interp_harness.methods.lenses import logit_lens
+
 from tests.conftest import ATOL
 
 PROMPT = "The capital of India is"
@@ -45,3 +46,12 @@ def test_identity_J_vector_is_unembedding_direction(lm):
     u = model.lm_head.weight[token]
     assert abs(v.norm().item() - 1) < 1e-5
     assert (v - u / u.norm()).abs().max() < 1e-5
+
+def test_save_load_roundtrip(tmp_path):
+    J = {0: torch.randn(8, 8), 5: torch.randn(8, 8)}
+    path = tmp_path / "j.safetensors"
+    save_jlens(J, path, meta={"model": "test", "n_prompts": 2})
+    back = load_jlens(path)
+    assert set(back) == {0, 5}
+    for l in J:
+        assert torch.equal(back[l], J[l])

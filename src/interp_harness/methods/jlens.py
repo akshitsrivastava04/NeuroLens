@@ -1,7 +1,9 @@
 """J-lens (Gurnee et al., 2026): decode layer l after transporting it with the mean Jacobian of the final residual stream w.r.t. layer l. """
 
 import torch 
+import time
 from interp_harness.methods.lenses import _norm_and_unembed
+from safetensors.torch import load_file, save_file
 
 def jacobian_sums(h, prompt, layers, rows=None):
     """
@@ -25,14 +27,16 @@ def jacobian_sums(h, prompt, layers, rows=None):
             S[l][r] = g[0].sum(0)
     return S, T * (T + 1) // 2
 
-def fit_jlens(h, prompts, layers, rows=None):
-    """Mean only Jacobian per layer, averaged uniformly over all (t, t` >= t) pairs of all prompts"""
+def fit_jlens(h, prompts, layers, rows=None, verbose=False):
+    """Mean Jacobian per layer, averaged uniformly over all (t, t` >= t) pairs of all prompts"""
 
-    total, pairs = None, 0
-    for p in prompts: 
+    total, pairs, t0 = None, 0, time.time()
+    for i, p in enumerate(prompts):
         S, n = jacobian_sums(h, p, layers, rows)
         total = S if total is None else {l: total[l] + S[l] for l in layers}
         pairs += n 
+        if verbose: 
+            print(f"[{i+1}/{len(prompts)}] {pairs} pairs, {time.time() - t0:.0f}s", flush=True)
     return {l: total[l] / pairs for l in layers}
 
 @torch.no_grad()
@@ -49,3 +53,13 @@ def jlens_vector(h, J_l, token_id):
     _, unembed = _norm_and_unembed(h.model)
     v = J_l.T @ unembed.weight[token_id]
     return v / v.norm()
+
+def save_jlens(J, path, meta=None):
+    """Save {layer: J matrix} as one safetensors file; meta values are stored as strings."""
+    tensors = {f"L{l}": m.contiguous().cpu() for l, m in J.items()}
+    save_file(tensors, str(path), metadata={k: str(v) for k, v in (meta or {}).items()})
+
+
+def load_jlens(path, device="cpu"):
+    """Load {layer: J matrix} saved by save_jlens."""
+    return {int(k[1:]): v for k, v in load_file(str(path), device=str(device)).items()}
