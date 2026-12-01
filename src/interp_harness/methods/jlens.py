@@ -5,24 +5,33 @@ import time
 from interp_harness.methods.lenses import _norm_and_unembed
 from safetensors.torch import load_file, save_file
 
-def _row_grads(out, inputs, chunk):
-    """For each output coordinate k in `chunk`: d(sum_t' out[t', k])/ d input.
+def _row_grads(out, inputs, chunk, target=None):
+    """For each k in `chunk`: d(sum over target t' of out[t', k]) / d input.
 
-    out: (T, hidden). Returns one tensor per input, shaped (B, T, hidden),
-    i.e. the gradient at every source position, not yet summed."""
-
+    target: optional (T,) bool mask of t' to include (default: all positions).
+    Returns one (B, T, hidden) tensor per input.
+    """
     B = len(chunk)
-    if B == 1: 
-        grads = torch.autograd.grad(out[:, chunk[0]].sum(), inputs, retain_graph=True)
+    w = (torch.ones(out.shape[0], device=out.device, dtype=out.dtype) if target is None
+         else target.to(out.device, out.dtype))
+    if B == 1:
+        grads = torch.autograd.grad((out[:, chunk[0]] * w).sum(), inputs, retain_graph=True)
         return [g[0].unsqueeze(0) for g in grads]
     cot = torch.zeros(B, *out.shape, device=out.device, dtype=out.dtype)
-    cot[torch.arange(B), :, torch.tensor(chunk)] = 1.0
+    cot[torch.arange(B), :, torch.tensor(chunk)] = w       
     grads = torch.autograd.grad(
         out, inputs, grad_outputs=cot, retain_graph=True, is_grads_batched=True
     )
     return [g[:, 0] for g in grads]
 
-def jacobian_sums(h, prompt, layers, rows=None, batch_rows=1):
+def kept_positions(T, skip_first):
+    """Positions used by J++-style fits: drop the first `skip_first` (attention sinks)
+    and the final position, as in jpp_lens."""
+    if T - 1 <= skip_first:
+        raise ValueError(f"prompt too short: {T} tokens, need > {skip_first + 1}")
+    return torch.arange(skip_first, T - 1)
+
+def jacobian_sums(h, prompt, layers, rows=None, batch_rows=1, skip_first=None):
     """
     For one prompt and each layer l: 
         S_l[k, :] = sum_t, sum_{t` >= t} d h_final[t', k]/ d h_l[t, :]
@@ -35,29 +44,36 @@ def jacobian_sums(h, prompt, layers, rows=None, batch_rows=1):
 
     out = acts[final][0]
     T = out.shape[0]
+    target, src = None, slice(None)
+
+    if skip_first is not None:
+        keep = kept_positions(T, skip_first).to(out.device)
+        target = torch.zeros(T, dtype=torch.bool, device=out.device)
+        target[keep] = True
+        src = keep
+
     rows = list(range(h.hidden)) if rows is None else list(rows)
     S = {l: torch.zeros(len(rows), h.hidden, device=h.device) for l in layers}
     inputs = list(deltas.values())
 
     for start in range(0, len(rows), batch_rows):
         chunk = rows[start:start + batch_rows]
-        grads = _row_grads(out, inputs, chunk)
-        for l, g in zip(layers, grads):
-            S[l][start:start + len(chunk)] = g.sum(1) 
+        for l, g in zip(layers, _row_grads(out, inputs, chunk, target)):
+            S[l][start:start + len(chunk)] = g[:, src].sum(1)   # sum over (kept) sources
+    n = T * (T + 1) // 2 if skip_first is None else len(keep)
+    return S, n
 
-    return S, T * (T + 1) // 2
-
-def fit_jlens(h, prompts, layers, rows=None, batch_rows=1, verbose=False):
+def fit_jlens(h, prompts, layers, rows=None, batch_rows=1, skip_first=None, verbose=False):
     """Mean Jacobian per layer, averaged uniformly over all (t, t` >= t) pairs of all prompts"""
-
-    total, pairs, t0 = None, 0, time.time()
+    
+    total, count, t0 = None, 0, time.time()
     for i, p in enumerate(prompts):
-        S, n = jacobian_sums(h, p, layers, rows, batch_rows)
+        S, n = jacobian_sums(h, p, layers, rows, batch_rows, skip_first)
         total = S if total is None else {l: total[l] + S[l] for l in layers}
-        pairs += n 
-        if verbose: 
-            print(f"[{i+1}/{len(prompts)}] {pairs} pairs, {time.time() - t0:.0f}s", flush=True)
-    return {l: total[l] / pairs for l in layers}
+        count += n
+        if verbose:
+            print(f"[{i + 1}/{len(prompts)}] {count} units, {time.time() - t0:.0f}s", flush=True)
+    return {l: total[l] / count for l in layers}
 
 @torch.no_grad()
 def jlens_decode(h, J, prompt, position=-1):
