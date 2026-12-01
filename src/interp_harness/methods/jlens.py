@@ -5,6 +5,23 @@ import time
 from interp_harness.methods.lenses import _norm_and_unembed
 from safetensors.torch import load_file, save_file
 
+def _row_grads(out, inputs, chunk):
+    """For each output coordinate k in `chunk`: d(sum_t' out[t', k])/ d input.
+
+    out: (T, hidden). Returns one tensor per input, shaped (B, T, hidden),
+    i.e. the gradient at every source position, not yet summed."""
+
+    B = len(chunk)
+    if B == 1: 
+        grads = torch.autograd.grad(out[:, chunk[0]].sum(), inputs, retain_graph=True)
+        return [g[0].unsqueeze(0) for g in grads]
+    cot = torch.zeros(B, *out.shape, device=out.device, dtype=out.dtype)
+    cot[torch.arange(B), :, torch.tensor(chunk)] = 1.0
+    grads = torch.autograd.grad(
+        out, inputs, grad_outputs=cot, retain_graph=True, is_grads_batched=True
+    )
+    return [g[:, 0] for g in grads]
+
 def jacobian_sums(h, prompt, layers, rows=None, batch_rows=1):
     """
     For one prompt and each layer l: 
@@ -24,18 +41,9 @@ def jacobian_sums(h, prompt, layers, rows=None, batch_rows=1):
 
     for start in range(0, len(rows), batch_rows):
         chunk = rows[start:start + batch_rows]
-        B = len(chunk)
-        if B == 1: 
-            grads = torch.autograd.grad(out[:, chunk[0]].sum(),  inputs, retain_graph=True)
-            grads = [g.unsqueeze(0) for g in grads] 
-        else: 
-            cot = torch.zeros(B, *out.shape, device=out.device, dtype=out.dtype)
-            cot[torch.arange(B), :, torch.tensor(chunk)] = 1.0
-            grads = torch.autograd.grad(
-                out, inputs, grad_outputs=cot, retain_graph=True, is_grads_batched=True
-            )
+        grads = _row_grads(out, inputs, chunk)
         for l, g in zip(layers, grads):
-            S[l][start:start + B] = g[:, 0].sum(1)
+            S[l][start:start + len(chunk)] = g.sum(1) 
 
     return S, T * (T + 1) // 2
 
