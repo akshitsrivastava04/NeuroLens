@@ -2,7 +2,7 @@ import torch
 
 def mean_activation(h, prompts, site, position=None):
     """Average of `site` over prompts and positions (or one position)"""
-    total, count = torch.zeros(h.hidden), 0 
+    total, count = torch.zeros(h.hidden, device=h.device), 0 
     for p in prompts:
         _, acts = h.run(p, taps=[site])
         a = acts[site][0]
@@ -13,7 +13,7 @@ def mean_activation(h, prompts, site, position=None):
     return total / count 
 
 def zero_ablate(h, prompt, site, positions=None):
-    logits, _ = h.run(prompt, patches={site: (torch.zeros(h.hidden), positions)})
+    logits, _ = h.run(prompt, patches={site: (torch.zeros(h.hidden, device=h.device), positions)})
     return logits 
 
 def mean_ablate(h, prompt, site, reference_prompts, positions=None):

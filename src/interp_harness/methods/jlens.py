@@ -17,7 +17,7 @@ def jacobian_sums(h, prompt, layers, rows=None):
     out = acts[final][0]
     T = out.shape[0]
     rows = list(range(h.hidden)) if rows is None else list(rows)
-    S = {l: torch.zeros(len(rows), h.hidden) for l in layers}
+    S = {l: torch.zeros(len(rows), h.hidden, device=h.device) for l in layers}
 
     for r, k in enumerate(rows):
         grads = torch.autograd.grad(out[:, k].sum(), list(deltas.values()), retain_graph=True)

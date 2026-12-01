@@ -10,12 +10,18 @@ class Harness:
         self.tok = tokenizer
         self.n_layers = model.config.num_hidden_layers
         self.hidden = model.config.hidden_size
+        self.device = next(model.parameters()).device
         self.compile = compile 
         self._ep = None 
         self._programs = {}
 
+    def _encode(self, prompt):
+        enc = self.tok(prompt, return_tensors="pt").to(self.device)
+        return enc["input_ids"], enc["attention_mask"]
+    
+
     def _mask(self, seq, positions):
-        m = torch.zeros(1, seq, 1, dtype=torch.bool)
+        m = torch.zeros(1, seq, 1, dtype=torch.bool, device=self.device)
         if positions is None:
             m[:] = True
         else:
@@ -36,10 +42,9 @@ class Harness:
         Forwarrd with zero-valued, grad-enabled add inputs at `add_sites`
         """
 
-        enc = self.tok(prompt, return_tensors="pt")
-        ids, mask = enc["input_ids"], enc["attention_mask"]
+        ids, mask = self._encode(prompt)
         seq = ids.shape[1]
-        deltas = {s: torch.zeros(1, seq, self.hidden, requires_grad=True) for s in add_sites}
+        deltas = {s: torch.zeros(1, seq, self.hidden, device=self.device, requires_grad=True) for s in add_sites}
         prog = self._program(taps, [], add_sites, ids, mask)
         logits, *acts = prog(ids, mask, *deltas.values())
         return logits, dict(zip(taps, acts)), deltas 
@@ -48,8 +53,7 @@ class Harness:
     def run(self, prompt, taps=(), patches=None, adds=None):
         """patches : {(layer, site): (value, positions)}; positions=None means all tokens"""
         patches, adds = patches or {}, adds or {}
-        enc = self.tok(prompt, return_tensors="pt")
-        ids, mask = enc["input_ids"], enc["attention_mask"]
+        ids, mask = self._encode(prompt)
         seq = ids.shape[1]
 
         patch_sites, add_sites, args = list(patches), list(adds), []
@@ -59,6 +63,7 @@ class Harness:
 
         for site in add_sites:
             vec, positions = adds[site]
+            vec = vec.to(self.device)
             args.append(self._mask(seq, positions).to(vec.dtype) * vec)
 
         prog = self._program(taps, patch_sites, add_sites, ids, mask)
