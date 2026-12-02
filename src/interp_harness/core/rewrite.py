@@ -8,7 +8,7 @@ from interp_harness.core.lrp import apply_lrp, find_lrp_nodes
 from interp_harness.core.sites import find_sites
 
 
-def rewrite(ep, n_layers, taps=(), patches=(), adds=(), lrp=None):
+def rewrite(ep, n_layers, taps=(), patches=(), adds=(), projects=(), lrp=None):
     """
     Build a plain GraphModule with taps and patch points 
 
@@ -22,12 +22,13 @@ def rewrite(ep, n_layers, taps=(), patches=(), adds=(), lrp=None):
     tap_nodes = [sites[k] for k in taps]
     patch_at = {sites[k]: k for k in patches}
     add_at = {sites[k]: k for k in adds}
+    proj_at = {sites[k]: k for k in projects}
     lrp_nodes = find_lrp_nodes(src.graph) if lrp is not None else None
     last_ph = [n for n in src.graph.nodes if n.op == "placeholder"][-1]
 
     new = torch.fx.Graph()
     new._codegen = CodeGen()
-    env, patch_inputs, add_inputs = {}, {}, {}
+    env, patch_inputs, add_inputs, proj_inputs = {}, {}, {}, {}
     tap_out = []
 
     for node in src.graph.nodes:
@@ -55,6 +56,9 @@ def rewrite(ep, n_layers, taps=(), patches=(), adds=(), lrp=None):
             for layer, name in adds:
                 add_inputs[(layer, name)] = new.placeholder(f"add_{layer}_{name}")
 
+            for layer, name in projects:
+                proj_inputs[(layer, name)] = new.placeholder(f"proj_{layer}_{name}")
+
         if node in patch_at:     
             v, m = patch_inputs[patch_at[node]]
             env[node] = new.call_function(torch.ops.aten.where.self, (m, v, env[node]))
@@ -62,6 +66,13 @@ def rewrite(ep, n_layers, taps=(), patches=(), adds=(), lrp=None):
         if node in add_at: 
             a = add_inputs[add_at[node]]
             env[node] = new.call_function(torch.ops.aten.add.Tensor, (env[node], a))
+
+        if node in proj_at:                                 
+            d = proj_inputs[proj_at[node]]
+            xd = new.call_function(torch.ops.aten.mul.Tensor, (env[node], d))
+            coef = new.call_function(torch.ops.aten.sum.dim_IntList, (xd, [-1], True))
+            along = new.call_function(torch.ops.aten.mul.Tensor, (coef, d))
+            env[node] = new.call_function(torch.ops.aten.sub.Tensor, (env[node], along))
     
     gm = torch.fx.GraphModule(src, new)
     gm.graph.lint()

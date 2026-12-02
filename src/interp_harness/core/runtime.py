@@ -28,13 +28,13 @@ class Harness:
             m[0, positions, 0] = True
         return m 
 
-    def _program(self, taps, patch_sites, add_sites, ids, mask, lrp=None):
+    def _program(self, taps, patch_sites, add_sites, ids, mask, lrp=None, proj_sites=()):
         if self._ep is None: 
             self._ep = capture(self.model, ids, mask, dynamic_seq=True)
-        key = (tuple(taps), tuple(patch_sites), tuple(add_sites), lrp)
+        key = (tuple(taps), tuple(patch_sites), tuple(add_sites), tuple(proj_sites), lrp)
         if key not in self._programs:
-            gm = rewrite(self._ep, self.n_layers, taps=list(taps), patches=list(patch_sites), adds=list(add_sites), lrp=lrp)
-            self._programs[key] = torch.compile(gm, fullgraph=True) if self.compile else gm 
+            gm = rewrite(self._ep, self.n_layers, taps=list(taps), patches=list(patch_sites), adds=list(add_sites), projects=list(proj_sites), lrp=lrp)
+            self._programs[key] = torch.compile(gm, fullgraph=True) if self.compile else gm
         return self._programs[key]
 
     def forward_with_deltas(self, prompt, taps, add_sites, lrp=None):
@@ -50,23 +50,31 @@ class Harness:
         return logits, dict(zip(taps, acts)), deltas 
     
     @torch.no_grad()
-    def run(self, prompt, taps=(), patches=None, adds=None, lrp=None):
-        """patches : {(layer, site): (value, positions)}; positions=None means all tokens"""
-        patches, adds = patches or {}, adds or {}
+    def run(self, prompt, taps=(), patches=None, adds=None, projects=None, lrp=None):
+        """patches : {(layer, site): (value, positions)}; positions=None means all tokens
+        adds    : {(layer, site): (vector, positions)}
+        projects: {(layer, site): direction}; removes the direction in-graph, sequentially
+        """
+        patches, adds, projects = patches or {}, adds or {}, projects or {}
         ids, mask = self._encode(prompt)
         seq = ids.shape[1]
 
         patch_sites, add_sites, args = list(patches), list(adds), []
-        for site in patch_sites: 
+        for site in patch_sites:
             value, positions = patches[site]
-            args+= [value, self._mask(seq, positions)]
+            args += [value, self._mask(seq, positions)]
 
         for site in add_sites:
             vec, positions = adds[site]
             vec = vec.to(self.device)
             args.append(self._mask(seq, positions).to(vec.dtype) * vec)
 
-        prog = self._program(taps, patch_sites, add_sites, ids, mask)
+        proj_sites = list(projects)
+        for site in proj_sites:
+            d = projects[site].to(self.device)
+            args.append(d / d.norm())                       
+
+        prog = self._program(taps, patch_sites, add_sites, ids, mask, proj_sites=proj_sites)
         logits, *acts = prog(ids, mask, *args)
         return logits, dict(zip(taps, acts))
 

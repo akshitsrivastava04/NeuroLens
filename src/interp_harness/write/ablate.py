@@ -29,3 +29,11 @@ def resample_ablate(h, prompt, site, source_prompt, positions=None):
         raise ValueError("resample source must tokenize to the same length as the prompt")
     logits, _ = h.run(prompt, patches={site: (src, positions)})
     return logits
+
+def directional_ablate(h, prompt, direction, sites, taps=()):
+    """Project `direction` out of every site in `sites`, in-graph.
+
+    Ablations compose: each later site sees the already-ablated stream.
+    Returns (logits, {tap: activation}), as Harness.run.
+    """
+    return h.run(prompt, taps=taps, projects={s: direction for s in sites})
