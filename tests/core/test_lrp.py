@@ -3,9 +3,9 @@ import types
 import pytest
 import torch
 
-from interp_harness.core.capture import capture
-from interp_harness.core.lrp import RLENS, LrpRules, find_lrp_nodes
-from interp_harness.core.runtime import Harness
+from neurolens.core.capture import capture
+from neurolens.core.lrp import RLENS, LrpRules, find_lrp_nodes
+from neurolens.core.runtime import Harness
 
 PROMPT = "The capital of India is"
 

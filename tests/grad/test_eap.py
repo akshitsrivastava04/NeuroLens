@@ -1,8 +1,8 @@
 import torch
 
-from interp_harness.core.runtime import Harness
-from interp_harness.grad.attribution import logit_diff
-from interp_harness.grad.eap import edge_attribution_patching, exact_edge_patching
+from neurolens.core.runtime import Harness
+from neurolens.grad.attribution import logit_diff
+from neurolens.grad.eap import edge_attribution_patching, exact_edge_patching
 
 CLEAN = "When Mary and John went to the store, John gave a drink to"
 CORRUPT = "When Mary and John went to the store, Mary gave a drink to"

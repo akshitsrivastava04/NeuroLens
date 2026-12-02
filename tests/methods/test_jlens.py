@@ -1,7 +1,7 @@
 import torch
-from interp_harness.core.runtime import Harness
-from interp_harness.methods.jlens import jacobian_sums, jlens_decode, jlens_vector, save_jlens, load_jlens
-from interp_harness.methods.lenses import logit_lens
+from neurolens.core.runtime import Harness
+from neurolens.methods.jlens import jacobian_sums, jlens_decode, jlens_vector, save_jlens, load_jlens
+from neurolens.methods.lenses import logit_lens
 
 from tests.conftest import ATOL
 

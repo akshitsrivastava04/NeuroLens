@@ -1,7 +1,7 @@
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
-from interp_harness.core.capture import capture
-from interp_harness.core.sites import find_sites
+from neurolens.core.capture import capture
+from neurolens.core.sites import find_sites
 
 def test_find_sites_shapes(lm):
     tok, model = lm

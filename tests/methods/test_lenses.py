@@ -1,6 +1,6 @@
 import torch
-from interp_harness.core.runtime import Harness 
-from interp_harness.methods.lenses import logit_lens
+from neurolens.core.runtime import Harness 
+from neurolens.methods.lenses import logit_lens
 from tests.conftest import ATOL 
 
 PROMPT = "The capital of India is" 

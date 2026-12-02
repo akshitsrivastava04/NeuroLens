@@ -1,7 +1,7 @@
 import pytest 
 import torch 
 from transformers import AutoTokenizer, AutoModelForCausalLM
-from interp_harness.core.runtime import Harness
+from neurolens.core.runtime import Harness
 
 MODEL = "Qwen/Qwen2.5-0.5B-Instruct"   # fits a 6 GB GPU in fp32
 PROMPT = "The capital of India is"

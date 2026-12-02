@@ -1,6 +1,6 @@
 import torch
-from interp_harness.core.runtime import Harness
-from interp_harness.grad.attribution import attribution_patching, logit_diff
+from neurolens.core.runtime import Harness
+from neurolens.grad.attribution import attribution_patching, logit_diff
 
 CLEAN, CORRUPT = "The Capital of India is", "The Capital of Spain is"
 

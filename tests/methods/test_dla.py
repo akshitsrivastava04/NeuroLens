@@ -1,7 +1,7 @@
 import torch 
 
-from interp_harness.core.runtime import Harness 
-from interp_harness.methods.dla import (COMPONENTS, direct_logit_attribution, logit_diff_attribution, top_components,)
+from neurolens.core.runtime import Harness 
+from neurolens.methods.dla import (COMPONENTS, direct_logit_attribution, logit_diff_attribution, top_components,)
 
 PROMPT = "THe Eiffel Tower is in the city of"
 

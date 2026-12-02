@@ -5,7 +5,7 @@ import torch.nn.functional as F
 from safetensors.torch import load_file, save_file 
 from torch import nn 
 
-from interp_harness.methods.lenses import _norm_and_unembed
+from neurolens.methods.lenses import _norm_and_unembed
 
 class TunedLens(nn.Module):
     """h -> h + A_l h + b_l per layer; zero-initialise"""

@@ -2,7 +2,7 @@
 
 import torch 
 import time
-from interp_harness.methods.lenses import _norm_and_unembed
+from neurolens.methods.lenses import _norm_and_unembed
 from safetensors.torch import load_file, save_file
 
 def _row_grads(out, inputs, chunk, target=None):

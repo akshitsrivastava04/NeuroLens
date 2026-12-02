@@ -1,10 +1,10 @@
 import torch
-from interp_harness.core.runtime import Harness
-from interp_harness.methods.jpp_weights import (
+from neurolens.core.runtime import Harness
+from neurolens.methods.jpp_weights import (
     PairTable, ReadoutItem, combine_logits, expert_logits, fit_expert_weights,
     hit_margins, macro_mean, starting_points, transports,
 )
-from interp_harness.methods.lenses import logit_lens
+from neurolens.methods.lenses import logit_lens
 
 def test_linear_trick_matches_real_readout(lm):
     tok, model = lm

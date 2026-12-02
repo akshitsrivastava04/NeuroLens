@@ -1,5 +1,5 @@
 import torch
-from interp_harness.core.capture import capture
+from neurolens.core.capture import capture
 from tests.conftest import ATOL
 
 

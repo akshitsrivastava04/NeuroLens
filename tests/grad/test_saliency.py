@@ -1,8 +1,8 @@
 import torch
 
-from interp_harness.core.runtime import Harness
-from interp_harness.grad.attribution import logit_diff
-from interp_harness.grad.saliency import input_attribution, label_tokens
+from neurolens.core.runtime import Harness
+from neurolens.grad.attribution import logit_diff
+from neurolens.grad.saliency import input_attribution, label_tokens
 
 PROMPT = "The Eiffel Tower is in the city of"
 

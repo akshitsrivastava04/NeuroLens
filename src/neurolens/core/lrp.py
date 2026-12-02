@@ -6,8 +6,8 @@ unchanged (up to SiLU kernel rounding); only gradients change."""
 
 from dataclasses import dataclass
 import torch 
-from interp_harness.core.sites import _scope
-from interp_harness.adapters.base import LLAMA_LIKE
+from neurolens.core.sites import _scope
+from neurolens.adapters.base import LLAMA_LIKE
 
 aten = torch.ops.aten 
 RESID_NORMS = ("input_layernorm", "post_attention_layernorm")

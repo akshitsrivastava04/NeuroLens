@@ -6,9 +6,9 @@ a drop-in replacement for the J-lens.
 import time 
 import torch 
 
-from interp_harness.methods.jlens import _row_grads, kept_positions
-from interp_harness.utils.router import fit_router
-from interp_harness.core.lrp import RLENS
+from neurolens.methods.jlens import _row_grads, kept_positions
+from neurolens.utils.router import fit_router
+from neurolens.core.lrp import RLENS
 
 def fit_routers(h, prompts, layers, n_clusters=8, dim=64, skip_first=16, seed=0):
     """One frozen router per layer, fitted on pooled kept-position activations."""

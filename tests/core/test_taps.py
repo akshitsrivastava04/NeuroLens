@@ -1,7 +1,7 @@
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
-from interp_harness.core.capture import capture
-from interp_harness.core.rewrite import add_taps
+from neurolens.core.capture import capture
+from neurolens.core.rewrite import add_taps
 from tests.conftest import ATOL
 
 

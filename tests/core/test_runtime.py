@@ -1,4 +1,4 @@
-from interp_harness.core.runtime import Harness 
+from neurolens.core.runtime import Harness 
 from tests.conftest import ATOL
 
 def test_run_taps_match_hf(lm):

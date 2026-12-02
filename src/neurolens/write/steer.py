@@ -1,4 +1,4 @@
-from interp_harness.write.ablate import mean_activation
+from neurolens.write.ablate import mean_activation
 
 def diff_of_means(h, positive, negative, site, position=-1):
     """Steering vector: mean activation on `positive` prompts minus on `negative`."""

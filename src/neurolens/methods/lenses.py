@@ -1,7 +1,7 @@
 """implementation of lenses"""
 
 import torch 
-from interp_harness.adapters.base import get_adapter
+from neurolens.adapters.base import get_adapter
 
 def _norm_and_unembed(model):
     """Final norm + unembedding, located by the model family's adapter."""

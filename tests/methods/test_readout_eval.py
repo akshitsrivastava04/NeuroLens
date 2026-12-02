@@ -1,10 +1,10 @@
 import json
 import torch 
-from interp_harness.core.runtime import Harness
-from interp_harness.methods.jpp_weights import ReadoutItem
-from interp_harness.methods.lenses import logit_lens
-from interp_harness.methods.readout_eval import readout_pass
-from interp_harness.methods.readout_eval import load_jlens_evals, readout_pass_any
+from neurolens.core.runtime import Harness
+from neurolens.methods.jpp_weights import ReadoutItem
+from neurolens.methods.lenses import logit_lens
+from neurolens.methods.readout_eval import readout_pass
+from neurolens.methods.readout_eval import load_jlens_evals, readout_pass_any
 
 def test_loader_positions(lm, tmp_path):
     tok, _ = lm
@@ -50,7 +50,7 @@ def test_identity_lens_scores_like_logit_lens(lm):
 
     import json
 
-from interp_harness.methods.readout_eval import load_jlens_evals, readout_pass_any
+from neurolens.methods.readout_eval import load_jlens_evals, readout_pass_any
 
 
 def test_loader_positions(lm, tmp_path):

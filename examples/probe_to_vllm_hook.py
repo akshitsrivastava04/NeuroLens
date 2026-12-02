@@ -19,8 +19,8 @@ def find_and_export(args):
     import torch 
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
-    from interp_harness.core.runtime import Harness
-    from interp_harness.export.vllm_hook import export_steering, prompt_hash
+    from neurolens.core.runtime import Harness
+    from neurolens.export.vllm_hook import export_steering, prompt_hash
 
     tok = AutoTokenizer.from_pretrained(args.model)
     model = AutoModelForCausalLM.from_pretrained(args.model, dtype=torch.float32).eval()

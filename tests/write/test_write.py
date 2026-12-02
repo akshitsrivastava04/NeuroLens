@@ -1,7 +1,7 @@
 import torch
-from interp_harness.core.runtime import Harness
-from interp_harness.write.ablate import mean_activation, resample_ablate, zero_ablate
-from interp_harness.write.steer import steer
+from neurolens.core.runtime import Harness
+from neurolens.write.ablate import mean_activation, resample_ablate, zero_ablate
+from neurolens.write.steer import steer
 from tests.conftest import ATOL
 
 CLEAN, CORRUPT = "The capital of India is", "The capital of Spain is"

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import torch
 
-from interp_harness.methods.jpp_weights import (ReadoutItem, build_pairs, exact_pass, expert_logits, hit_margins, macro_mean, readout_exclusion_mask, transports,)
+from neurolens.methods.jpp_weights import (ReadoutItem, build_pairs, exact_pass, expert_logits, hit_margins, macro_mean, readout_exclusion_mask, transports,)
 
 
 NUM_WORDS = ("zero one two three four five six seven eight nine ten eleven twelve thirteen "

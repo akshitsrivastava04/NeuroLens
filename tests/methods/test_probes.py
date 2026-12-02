@@ -1,6 +1,6 @@
 import torch
 
-from interp_harness.methods.probes import split, train_probe
+from neurolens.methods.probes import split, train_probe
 
 HIDDEN = 64
 

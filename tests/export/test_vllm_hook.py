@@ -3,8 +3,8 @@ import json
 import pytest
 import torch
 
-from interp_harness.core.runtime import Harness
-from interp_harness.export.vllm_hook import export_steering, mean_projection
+from neurolens.core.runtime import Harness
+from neurolens.export.vllm_hook import export_steering, mean_projection
 
 PROMPT = "The Eiffel Tower is in the city of"
 

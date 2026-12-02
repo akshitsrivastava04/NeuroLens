@@ -3,9 +3,9 @@ from types import SimpleNamespace
 import pytest
 import torch
 
-from interp_harness.adapters import base
-from interp_harness.adapters.base import LLAMA_LIKE, get_adapter, register_adapter
-from interp_harness.core.runtime import Harness
+from neurolens.adapters import base
+from neurolens.adapters.base import LLAMA_LIKE, get_adapter, register_adapter
+from neurolens.core.runtime import Harness
 
 PROMPT = "The Eiffel Tower is in the city of"
 

@@ -4,8 +4,8 @@ import re
 import torch
 from torch.fx.graph import CodeGen
 
-from interp_harness.core.lrp import apply_lrp, find_lrp_nodes
-from interp_harness.core.sites import find_receivers, find_sites
+from neurolens.core.lrp import apply_lrp, find_lrp_nodes
+from neurolens.core.sites import find_receivers, find_sites
 
 
 

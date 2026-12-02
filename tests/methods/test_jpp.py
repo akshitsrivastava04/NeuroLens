@@ -1,10 +1,10 @@
 import pytest
 import torch
-from interp_harness.core.runtime import Harness
-from interp_harness.methods.jlens import fit_jlens, jacobian_sums, kept_positions
-from interp_harness.methods.jpp import combine, count_weights, fit_experts, fit_routers
-from interp_harness.methods.lenses import top_tokens
-from interp_harness.utils.router import fit_router
+from neurolens.core.runtime import Harness
+from neurolens.methods.jlens import fit_jlens, jacobian_sums, kept_positions
+from neurolens.methods.jpp import combine, count_weights, fit_experts, fit_routers
+from neurolens.methods.lenses import top_tokens
+from neurolens.utils.router import fit_router
 
 PROMPTS = ["The capital of India is the city of New Delhi",
            "Water boils at one hundred degrees Celsius at sea level"]

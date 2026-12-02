@@ -1,7 +1,7 @@
 import torch
-from interp_harness.core.runtime import Harness
-from interp_harness.read.cache import collect
-from interp_harness.read.store import ActivationWriter, load_site, read_manifest
+from neurolens.core.runtime import Harness
+from neurolens.read.cache import collect
+from neurolens.read.store import ActivationWriter, load_site, read_manifest
 
 PROMPTS = ["The capital of India is", "Hello there", "One two three four five six"]
 

@@ -7,7 +7,7 @@ The objective and search follow the J++ authors' harness (Ayonrinde & Lindsey,
 
 from dataclasses import dataclass
 import torch
-from interp_harness.methods.lenses import _norm_and_unembed
+from neurolens.methods.lenses import _norm_and_unembed
 
 @dataclass
 class ReadoutItem:

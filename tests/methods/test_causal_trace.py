@@ -1,7 +1,7 @@
 import torch
 
-from interp_harness.core.runtime import Harness
-from interp_harness.methods.causal_trace import causal_trace, subject_positions
+from neurolens.core.runtime import Harness
+from neurolens.methods.causal_trace import causal_trace, subject_positions
 
 PROMPT = "The Eiffel Tower is in the city of"
 

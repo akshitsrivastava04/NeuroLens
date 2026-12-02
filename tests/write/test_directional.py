@@ -1,7 +1,7 @@
 import torch
 
-from interp_harness.core.runtime import Harness
-from interp_harness.write.ablate import directional_ablate
+from neurolens.core.runtime import Harness
+from neurolens.write.ablate import directional_ablate
 
 PROMPT = "The Eiffel Tower is in the city of"
 

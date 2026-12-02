@@ -2,7 +2,7 @@
 
 import re 
 import torch
-from interp_harness.adapters.base import LLAMA_LIKE
+from neurolens.adapters.base import LLAMA_LIKE
 
 def _scope(node):
     """Innermost module path that produced this node, e.g `model.model.layers.3.mlp`"""

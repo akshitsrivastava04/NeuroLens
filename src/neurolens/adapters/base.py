@@ -36,6 +36,6 @@ def get_adapter(model):
     mt = getattr(model.config, "model_type", None)
     if mt not in _REGISTRY:
         raise ValueError(f"no adapter for model_type={mt!r}; supported: {sorted(_REGISTRY)}. "
-                         f"Add one with interp_harness.adapters.register_adapter().")
+                         f"Add one with neurolens.adapters.register_adapter().")
     return _REGISTRY[mt]
 

@@ -1,5 +1,5 @@
 import torch 
-from interp_harness.utils.kmeans import kmeans 
+from neurolens.utils.kmeans import kmeans 
 
 def test_kmeans_seperates_blobs_and_is_deterministic():
     torch.manual_seed(0)

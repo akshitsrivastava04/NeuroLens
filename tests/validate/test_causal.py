@@ -1,8 +1,8 @@
 import math
 import torch
-from interp_harness.core.runtime import Harness
-from interp_harness.grad.attribution import attribution_patching, logit_diff
-from interp_harness.validate.causal import (
+from neurolens.core.runtime import Harness
+from neurolens.grad.attribution import attribution_patching, logit_diff
+from neurolens.validate.causal import (
     agreement, direction_check, exact_patching, project_out,
 )
 from tests.conftest import ATOL

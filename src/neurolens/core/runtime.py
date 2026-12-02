@@ -1,7 +1,7 @@
 import torch 
-from interp_harness.core.capture import capture 
-from interp_harness.core.rewrite import rewrite 
-from interp_harness.adapters.base import get_adapter
+from neurolens.core.capture import capture 
+from neurolens.core.rewrite import rewrite 
+from neurolens.adapters.base import get_adapter
 
 class Harness: 
     """User facing entry point: prompts in, logits + named activations out."""

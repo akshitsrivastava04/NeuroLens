@@ -5,13 +5,13 @@ model's logits at `position` (final-norm scale frozen at its actual value).
 """
 import torch 
 
-from interp_harness.methods.lenses import _norm_and_unembed
+from neurolens.methods.lenses import _norm_and_unembed
 
 COMPONENTS = ("attn_out", "mlp_out")
 
 @torch.no_grad()
 def direct_logit_attribution(h, prompt, tokens, position=-1):
-    """Contribution of embed and everu attn_out / mlp_out from interp_harness.core.lrp import RLENS"""
+    """Contribution of embed and everu attn_out / mlp_out from neurolens.core.lrp import RLENS"""
 
     L = h.n_layers 
     comps = [(l, s) for l in range(L) for s in COMPONENTS]

@@ -3,7 +3,7 @@ Clustering is by direction, not magnitude. Follows jpp_lens (Apache-2.0); indepe
 from dataclasses import dataclass
 
 import torch
-from interp_harness.utils.kmeans import kmeans
+from neurolens.utils.kmeans import kmeans
 
 def unit_normalize(x):
     return x / x.norm(dim=-1, keepdim=True).clamp(min=1e-12)

@@ -1,8 +1,8 @@
 import torch
 
-from interp_harness.core.runtime import Harness
-from interp_harness.methods.lenses import logit_lens
-from interp_harness.methods.tuned_lens import (TunedLens, lens_kl, load_tuned_lens, save_tuned_lens, train_tuned_lens, tuned_lens,)
+from neurolens.core.runtime import Harness
+from neurolens.methods.lenses import logit_lens
+from neurolens.methods.tuned_lens import (TunedLens, lens_kl, load_tuned_lens, save_tuned_lens, train_tuned_lens, tuned_lens,)
 
 TRAIN = [
     "The river runs through the old town, past the market and under three stone bridges.",
