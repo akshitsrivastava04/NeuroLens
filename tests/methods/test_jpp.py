@@ -57,7 +57,7 @@ def test_count_weighted_experts_equal_masked_pooled(lm):
     pooled = fit_jlens(h, PROMPTS, layers, rows, batch_rows=2, skip_first=SKIP)
     routers = fit_routers(h, PROMPTS, layers, n_clusters=3, dim=8, skip_first=SKIP)
     experts, counts, _ = fit_experts(h, PROMPTS, layers, routers, skip_first=SKIP,
-                                     min_positions=0, rows=rows, batch_rows=2)
+                                         min_positions=0, rows=rows, batch_rows=2, lrp=None)
     mixed = combine(experts, count_weights(counts))
 
     lengths = [tok(p, return_tensors="pt")["input_ids"].shape[1] for p in PROMPTS]

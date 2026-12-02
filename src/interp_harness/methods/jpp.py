@@ -8,6 +8,7 @@ import torch
 
 from interp_harness.methods.jlens import _row_grads, kept_positions
 from interp_harness.utils.router import fit_router
+from interp_harness.core.lrp import RLENS
 
 def fit_routers(h, prompts, layers, n_clusters=8, dim=64, skip_first=16, seed=0):
     """One frozen router per layer, fitted on pooled kept-position activations."""
@@ -55,7 +56,7 @@ def expert_jacobian_sums(h, prompt, layers, routers, skip_first=16, rows=None, b
     return S, counts
 
 def fit_experts(h, prompts, layers, routers, skip_first=16, min_positions=50,
-                rows=None, batch_rows=1, verbose=False, lrp=None):
+                rows=None, batch_rows=1, verbose=False, lrp=RLENS):
     """Experts = per-cluster row sums / kept-position counts. Clusters with fewer than
     `min_positions` fall back to the pooled Jacobian. Returns (experts, counts, fallback)."""
     tot_S, tot_c, t0 = None, None, time.time()
