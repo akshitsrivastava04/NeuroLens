@@ -1,0 +1,32 @@
+# Acknowledgements
+
+NeuroLens is an independent implementation. It builds on these methods and projects;
+no code was copied from them unless stated.
+
+## Methods
+- **Logit lens**: nostalgebraist, "interpreting GPT: the logit lens", LessWrong, 2020.
+- **Tuned lens**: Belrose et al., "Eliciting Latent Predictions from Transformers with the
+  Tuned Lens", 2023. arXiv:2303.08112
+- **J-lens (Jacobian lens)**: Gurnee et al., 2026. https://transformer-circuits.pub/2026/workspace
+- **J++ lens and R-lens (LRP rules)**: Circuits Updates, October 2026
+  (https://transformer-circuits.pub/2026/october-update/), with the reference harness
+  https://github.com/safety-research/jpp_lens (Apache-2.0). Our objective, search,
+  routing and evaluation protocol follow that harness; the code is our own.
+- **Causal tracing**: Meng et al., "Locating and Editing Factual Associations in GPT"
+  (ROME), 2022. arXiv:2202.05262
+- **Attribution patching**: Neel Nanda, "Attribution Patching: Activation Patching at
+  Industrial Scale", 2023.
+- **Edge attribution patching**: Syed, Rager & Conmy, "Attribution Patching Outperforms
+  Automated Circuit Discovery", 2023. arXiv:2310.10348
+- **Directional ablation**: Arditi et al., "Refusal in Language Models Is Mediated by a
+  Single Direction", 2024. arXiv:2406.11717
+
+## Software
+- **vLLM-Hook** (IBM, https://github.com/IBM/vLLM-Hook): the export targets its public
+  steering-config format (v1.0.2 docs and steer worker). NeuroLens does not depend on it.
+- **PyTorch** (`torch.export`, FX, `torch.compile`) and **Hugging Face Transformers**.
+- **nnsight**: used during development as an independent reference; not a runtime dependency.
+
+## Evaluation data
+The J-lens readout evaluations (association, multihop, multilingual, order-ops, poetry, typo)
+come from the jpp_lens repository and are not redistributed here.
