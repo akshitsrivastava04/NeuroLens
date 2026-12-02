@@ -26,7 +26,7 @@ def _subject_noise(h, T, subj, n_samples, noise_scale, seed):
     return out 
 
 @torch.no_grad()
-def causal_trace(h, prompt, subject, answer_id, sites=SITES, layers=None, n_samples=10, noise_scale=3.0, seed=0): 
+def causal_trace(h, prompt, subject, answer_id, sites=SITES, layers=None, window=1, n_samples=10, noise_scale=3.0, seed=0):
     """Indirect effect of restoring each (site, layer, position) on p(answer)."""
 
     ids, _ = h._encode(prompt)
@@ -48,8 +48,10 @@ def causal_trace(h, prompt, subject, answer_id, sites=SITES, layers=None, n_samp
         keys = [(l, s) for l in layers]
         grid = torch.zeros(len(layers), T)
         for i, l in enumerate(layers):
+            lo = max(0, i - window // 2)
+            hi = min(len(layers), i - window // 2 + window)      # restore layers[lo:hi]
             for p in range(T):
-                patches = {k: (clean[k], [p] if k[0] == l else []) for k in keys}
+                patches = {k: (clean[k], [p] if lo <= j < hi else []) for j, k in enumerate(keys)}
                 grid[i, p] = sum(prob(corrupt(n, patches)) for n in noises) / n_samples
         effects[s] = grid - p_corrupt
     return {"p_clean": prob(clean_logits), "p_corrupt": p_corrupt,
