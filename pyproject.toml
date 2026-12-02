@@ -4,18 +4,21 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "neuro-lens"
-version = "0.0.1"
+version = "0.1.0"
 description = "Hook-free mechanistic interpretability harness built on graph rewriting"
 readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.10"
 authors = [{ name = "Akshit Srivastava" }]
 dependencies = [
-    "torch>=2.5",
-    "transformers",
+    "torch>=2.13",
+    "transformers>=5.17,<6",
     "safetensors",
     "numpy",
 ]
+
+[project.urls]
+Homepage = "https://github.com/akshitsrivastava04/NeuroLens"
 
 [project.optional-dependencies]
 dev = ["pytest", "ruff"]
