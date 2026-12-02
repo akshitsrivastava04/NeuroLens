@@ -11,8 +11,10 @@ import torch
 @dataclass
 class ReadoutItem:
     prompt: str
-    intermediates: dict
-    group: str = "default"
+    intermediates: dict          
+    group: str = "default"      
+    position: int = -1          
+    answer_id: int | None = None 
 
 @dataclass
 class PairTable:
@@ -53,7 +55,7 @@ def transports(h, experts, items, position=-1):
     for it in items:
         _, a = h.run(it.prompt, taps=taps)
         for l in layers:
-            acts[l].append(a[(l, "resid_post")][0, position])
+            acts[l].append(a[(l, "resid_post")][0, it.position])
     return {
         l: torch.einsum("efh,ph->pef", experts[l].to(h.device), torch.stack(acts[l]))
         for l in layers
