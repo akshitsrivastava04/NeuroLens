@@ -7,6 +7,7 @@ unchanged (up to SiLU kernel rounding); only gradients change."""
 from dataclasses import dataclass
 import torch 
 from interp_harness.core.sites import _scope
+from interp_harness.adapters.base import LLAMA_LIKE
 
 aten = torch.ops.aten 
 RESID_NORMS = ("input_layernorm", "post_attention_layernorm")
@@ -24,8 +25,9 @@ def _is_resid_norm(scope):
         scope.rsplit(".", 1)[-1] in RESID_NORMS or scope.endswith("model.norm")
     )
 
-def find_lrp_nodes(graph):
+def find_lrp_nodes(graph, adapter=None):
     """source-graph nodes each rule rewrites: {'ln': set, 'silu': set, 'gate_mul': set}"""
+    mlp = f".{(adapter or LLAMA_LIKE).mlp}"
     ln, silu = set(), set()
     for n in graph.nodes:
         if n.op != "call_function":
@@ -33,7 +35,7 @@ def find_lrp_nodes(graph):
         s = _scope(n)
         if n.target == aten.rsqrt.default and _is_resid_norm(s):
             ln.add(n)
-        elif n.target == aten.silu.default and s is not None and ".mlp" in s:
+        elif n.target == aten.silu.default and s is not None and mlp in s:
             silu.add(n)
     gate_mul = {
         n for n in graph.nodes

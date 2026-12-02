@@ -8,7 +8,8 @@ from interp_harness.core.lrp import apply_lrp, find_lrp_nodes
 from interp_harness.core.sites import find_sites
 
 
-def rewrite(ep, n_layers, taps=(), patches=(), adds=(), projects=(), lrp=None):
+
+def rewrite(ep, n_layers, taps=(), patches=(), adds=(), projects=(), lrp=None, adapter=None):
     """
     Build a plain GraphModule with taps and patch points 
 
@@ -18,12 +19,17 @@ def rewrite(ep, n_layers, taps=(), patches=(), adds=(), projects=(), lrp=None):
     """
 
     src = ep.module()
-    sites = find_sites(src.graph, n_layers)
+    sites = find_sites(src.graph, n_layers, adapter)
     tap_nodes = [sites[k] for k in taps]
     patch_at = {sites[k]: k for k in patches}
     add_at = {sites[k]: k for k in adds}
     proj_at = {sites[k]: k for k in projects}
-    lrp_nodes = find_lrp_nodes(src.graph) if lrp is not None else None
+    for kind, given, unique in (("patches", patches, patch_at), ("adds", adds, add_at),
+                                ("projects", projects, proj_at)):
+        if len(unique) != len(given):
+            raise ValueError(f"two {kind} name the same graph node, e.g. (l, 'resid_pre') "
+                             f"and (l-1, 'resid_post'); use one name per site")
+    lrp_nodes = find_lrp_nodes(src.graph, adapter) if lrp is not None else None
     last_ph = [n for n in src.graph.nodes if n.op == "placeholder"][-1]
 
     new = torch.fx.Graph()

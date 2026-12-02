@@ -1,6 +1,7 @@
 import torch 
 from interp_harness.core.capture import capture 
 from interp_harness.core.rewrite import rewrite 
+from interp_harness.adapters.base import get_adapter
 
 class Harness: 
     """User facing entry point: prompts in, logits + named activations out."""
@@ -12,6 +13,7 @@ class Harness:
         self.hidden = model.config.hidden_size
         self.device = next(model.parameters()).device
         self.compile = compile 
+        self.adapter = get_adapter(model)
         self._ep = None 
         self._programs = {}
 
@@ -33,7 +35,7 @@ class Harness:
             self._ep = capture(self.model, ids, mask, dynamic_seq=True)
         key = (tuple(taps), tuple(patch_sites), tuple(add_sites), tuple(proj_sites), lrp)
         if key not in self._programs:
-            gm = rewrite(self._ep, self.n_layers, taps=list(taps), patches=list(patch_sites), adds=list(add_sites), projects=list(proj_sites), lrp=lrp)
+            gm = rewrite(self._ep, self.n_layers, taps=list(taps), patches=list(patch_sites), adds=list(add_sites), projects=list(proj_sites), lrp=lrp, adapter=self.adapter)
             self._programs[key] = torch.compile(gm, fullgraph=True) if self.compile else gm
         return self._programs[key]
 

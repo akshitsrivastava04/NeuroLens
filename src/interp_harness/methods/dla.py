@@ -27,7 +27,7 @@ def direct_logit_attribution(h, prompt, tokens, position=-1):
     def score(x):
         return (W @ x) * scale 
 
-    out = {"embed": score(h.model.model.embed_tokens(ids)[0, position])}
+    out = {"embed": score(h.adapter.module(h.model, "embed")(ids)[0, position])}
     for k in comps:
         out[k] = score(acts[k][0, position])
     return out 

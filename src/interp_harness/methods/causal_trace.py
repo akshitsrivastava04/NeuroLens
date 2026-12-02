@@ -17,7 +17,7 @@ def subject_positions(tok, prompt, subject):
 def _subject_noise(h, T, subj, n_samples, noise_scale, seed):
     """n_samples tensors (1, T, hidden): Gaussian on subject positions, zeros elsewhere"""
     g = torch.Generator().manual_seed(seed)
-    std = noise_scale * h.model.model.embed_tokens.weight.std().item()
+    std = noise_scale * h.adapter.module(h.model, "embed").weight.std().item()
     out = []
     for _ in range(n_samples): 
         n = torch.zeros(1, T, h.hidden)

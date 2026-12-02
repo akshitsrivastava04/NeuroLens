@@ -1,10 +1,12 @@
 """implementation of lenses"""
 
 import torch 
+from interp_harness.adapters.base import get_adapter
 
 def _norm_and_unembed(model):
-    """Final norm + unembedding for Llama/Qwen family HF models."""
-    return model.model.norm, model.lm_head 
+    """Final norm + unembedding, located by the model family's adapter."""
+    a = get_adapter(model)
+    return a.module(model, "final_norm"), a.module(model, "unembed")
 
 
 @torch.no_grad()

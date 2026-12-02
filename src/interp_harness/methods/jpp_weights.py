@@ -7,6 +7,7 @@ The objective and search follow the J++ authors' harness (Ayonrinde & Lindsey,
 
 from dataclasses import dataclass
 import torch
+from interp_harness.methods.lenses import _norm_and_unembed
 
 @dataclass
 class ReadoutItem:
@@ -65,9 +66,9 @@ def transports(h, experts, items, position=-1):
 def expert_logits(h, T):
     """(P, E, V) = W_U (g ⊙ T): exactly linear in T, so sum_e w_e L_e is the readout
     logits of the weighted transport times a positive per-item scalar (same ranks)."""
-    norm = h.model.model.norm
+    norm, unembed = _norm_and_unembed(h.model)
     assert "RMSNorm" in type(norm).__name__, "linear trick needs an RMSNorm-then-linear head"
-    return h.model.lm_head(T * norm.weight).float()
+    return unembed(T * norm.weight).float()
 
 def combine_logits(L, w):
     return torch.einsum("e,pev->pv", w, L)
@@ -142,7 +143,7 @@ def fit_expert_weights(h, experts, items, k=10, filter_readout=True, **search):
     excluded = None
     if filter_readout:
         keep = pairs.candidates.flatten().tolist()
-        excluded = readout_exclusion_mask(h.tok, h.model.lm_head.out_features, keep).to(h.device)
+        excluded = readout_exclusion_mask(h.tok, h.adapter.module(h.model, "unembed").out_features, keep).to(h.device)
     T = transports(h, experts, items)
     out = {}
     for l in experts:
