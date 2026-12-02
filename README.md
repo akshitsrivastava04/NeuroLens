@@ -1,1 +1,154 @@
-# NeuroLens
+<p align="center">
+  <img src="assets/banner.svg" alt="NeuroLens — mechanistic interpretability by graph rewriting" width="100%">
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/license-Apache--2.0-00e5ff?style=for-the-badge&labelColor=0b0f1a">
+  <img src="https://img.shields.io/badge/python-3.10%2B-39ff8c?style=for-the-badge&labelColor=0b0f1a">
+  <img src="https://img.shields.io/badge/hooks-0-ff3df2?style=for-the-badge&labelColor=0b0f1a">
+  <img src="https://img.shields.io/badge/torch.compile-fullgraph-b06cff?style=for-the-badge&labelColor=0b0f1a">
+</p>
+
+<p align="center"><b>Taps, patches, steering, gradients and lenses — written into the model's graph, not hung on it.</b></p>
+
+<img src="assets/divider.svg" width="100%">
+
+## ▚ What is this
+
+NeuroLens is a research harness for mechanistic interpretability of decoder-only
+Hugging Face models. Instead of Python forward hooks, it captures the model once with
+`torch.export` and **rewrites the graph**: every read, write and gradient you ask for
+becomes part of the program itself.
+
+```
+ HF model ──► torch.export ──► find sites ──► insert taps / patches / adds / projections
+                                                        │
+                    logits + activations ◄── run eager or torch.compile(fullgraph=True)
+```
+
+What that buys you:
+
+- **No hooks anywhere in the core.** `grep register_forward_hook src/` returns nothing.
+- **Compiles cleanly.** Rewritten programs run under `torch.compile(fullgraph=True)`; a new
+  steering vector or patch value is new *data*, not a recompile.
+- **Gradients and Jacobians.** Attribution patching, EAP, gradient × input, J-lens and J++
+  all run through the same rewritten graph.
+- **Causal checks built in.** Findings can be ablated and re-measured before you trust them.
+- **Export to serving.** Steering directions export to [vLLM-Hook](https://github.com/IBM/vLLM-Hook)'s
+  config format and reproduce **token-for-token** there (fp32).
+
+<img src="assets/divider.svg" width="100%">
+
+## ▚ Install
+
+```bash
+git clone https://github.com/akshitsrivastava04/NeuroLens
+cd NeuroLens && pip install -e .
+```
+
+Python 3.10+, PyTorch, Transformers. A GPU helps for Jacobian methods; everything runs on CPU.
+
+## ▚ Quickstart
+
+```python
+import torch
+from transformers import AutoModelForCausalLM, AutoTokenizer
+from neurolens.core.runtime import Harness
+from neurolens.methods.lenses import logit_lens, top_tokens
+
+name = "Qwen/Qwen2.5-0.5B-Instruct"
+tok = AutoTokenizer.from_pretrained(name)
+model = AutoModelForCausalLM.from_pretrained(name, dtype=torch.float32)
+h = Harness(model, tok)
+
+prompt = "The Eiffel Tower is in the city of"
+
+# read: any site, by standard name
+logits, acts = h.run(prompt, taps=[(12, "resid_post"), (12, "mlp_out")])
+
+# write: steer, patch or ablate in the same call
+d = acts[(12, "resid_post")][0, -1]
+steered, _ = h.run(prompt, adds={(12, "resid_post"): (2.0 * d, None)})
+
+# lens: what does each layer "think" the next token is?
+_, per_layer = logit_lens(h, prompt)
+for layer, lg in per_layer.items():
+    print(layer, top_tokens(tok, lg, k=3))
+```
+
+**Sites:** `embed`, `resid_pre`, `attn_out`, `resid_mid`, `mlp_out`, `resid_post` per layer,
+plus receiver sites `attn_in`, `mlp_in`, `readout_in` for edge-level work.
+
+<img src="assets/divider.svg" width="100%">
+
+## ▚ Methods
+
+| Read | Write | Gradients | Lenses | Validate / export |
+|---|---|---|---|---|
+| Activation cache + disk store | Activation patching | Attribution patching (AtP) | Logit lens | Exact patching vs AtP agreement |
+| Direct logit attribution | Zero / mean / resample ablation | Edge attribution patching (EAP) | Tuned lens | Direction check vs random baseline |
+| Linear probes | Steering (diff of means) | Gradient × input, saliency | J-lens (Jacobian) | vLLM-Hook steering export |
+| Causal tracing (ROME) | Directional ablation, in-graph | Jacobians, LRP rules | J++ (routed experts) | |
+
+## ▚ Results so far
+
+**J++ vs J-lens** on Qwen2.5-0.5B-Instruct, J-lens readout evaluations (345 items, 6 tasks),
+any-layer pass@10, 5 seeds:
+
+| | logit | J-lens | R-lens | **J++** |
+|---|---|---|---|---|
+| macro pass@10 | 0.17 ± 0.01 | 0.35 ± 0.01 | 0.35 ± 0.02 | **0.42 ± 0.03** |
+
+J++ beats the J-lens by **+0.07 ± 0.02 (5/5 seeds)**. A 2×2 ablation attributes the gain to
+expert routing; LRP adds about +0.02 only in combination with experts. One small model,
+about 10 test items per task: read these as preliminary.
+
+**Tuned lens**, same model: held-out KL to the final output is lower than the logit lens at
+**23/23 layers** (e.g. layer 0: 12.7 → 4.3 nats).
+
+**vLLM-Hook export:** a steering vector found in NeuroLens and served by vLLM-Hook's steer
+worker produces the identical greedy continuation, token for token (fp32, eager).
+See [`examples/probe_to_vllm_hook.py`](examples/probe_to_vllm_hook.py).
+
+<img src="assets/divider.svg" width="100%">
+
+## ▚ Supported models
+
+| Family | Tested on | Status |
+|---|---|---|
+| Qwen2 / Qwen2.5 | Qwen2.5-0.5B-Instruct | ✅ supported, CI |
+| Llama 2 / 3.x and `llama`-type models | Llama-3.2-1B-Instruct, SmolLM2-1.7B | ✅ supported, CI |
+| Mistral, Qwen3 (dense) | — | expected to work: `register_adapter(...)` |
+| GPT-2, Gemma | — | planned (v0.2) |
+
+Adding a family with the same layout is one line:
+
+```python
+from neurolens.adapters import register_adapter, LLAMA_LIKE
+register_adapter("mistral", LLAMA_LIKE)
+```
+
+## ▚ Tests
+
+```bash
+pip install -e ".[dev]"
+pytest -q            # parity vs stock HF, plus every method, on Qwen and Llama
+```
+
+Every method is checked against an independent reference: stock HF forwards, autograd,
+finite differences, exact patching, or the published formula.
+
+<img src="assets/divider.svg" width="100%">
+
+## ▚ Roadmap
+
+- **v0.1** — this release: hook-free core, 12 features above, Qwen + Llama.
+- **v0.2** — head-level sites, GPT-2 and Gemma adapters, integrated gradients, AtP\*,
+  probe control tasks, J++ evaluation at larger scale.
+- **v0.3** — circuit extraction and faithfulness metrics, causal scrubbing, DAS,
+  attribution graphs.
+
+## ▚ Acknowledgements and license
+
+NeuroLens is an independent implementation built on published methods: see
+[ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md). Apache-2.0, see [LICENSE](LICENSE).
