@@ -55,3 +55,27 @@ def find_sites(graph, n_layers, adapter=None):
         sites[(i, "resid_post")] = resid_post
     return sites
 
+def _reader(graph, prefix):
+    """The op inside module `prefix` that reads the residual stream from outside it."""
+    for n in graph.nodes:
+        if (n.op == "call_function" and _inside(n, prefix)
+                and n.target != torch.ops.aten._assert_tensor_metadata.default
+                and n.args and isinstance(n.args[0], torch.fx.Node)
+                and n.args[0].op == "call_function" and not _inside(n.args[0], prefix)):
+            return n
+    raise ValueError(f"no residual-stream read found inside {prefix}")
+
+
+def find_receivers(graph, n_layers, adapter=None):
+    """Map (layer, 'attn_in' | 'mlp_in' | 'readout_in') -> the norm node that reads the stream."""
+    a = adapter or LLAMA_LIKE
+    names = a.graph_names()
+    base = layer_prefix(graph, names["layers"])
+    out = {}
+    for i in range(n_layers):
+        L = f"{base}.{i}"
+        out[(i, "attn_in")] = _reader(graph, f"{L}.{a.attn_norm}")
+        out[(i, "mlp_in")] = _reader(graph, f"{L}.{a.mlp_norm}")
+    out[(n_layers, "readout_in")] = _reader(graph, base.rsplit(".", 1)[0] + "." + names["final_norm"])
+    return out
+
