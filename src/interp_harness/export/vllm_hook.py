@@ -7,7 +7,6 @@ MIA `optimal_layer = N` steers the output of decoder block N = NeuroLens (N, "re
 import hashlib
 import json
 from pathlib import Path
-
 import torch
 
 TARGET = "IBM/vLLM-Hook v1.0.2"
