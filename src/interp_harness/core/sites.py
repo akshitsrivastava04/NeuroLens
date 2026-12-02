@@ -36,6 +36,9 @@ def find_sites(graph, n_layers):
     """Map (layer, site_name) -> graph node."""
     base = layer_prefix(graph)
     sites = {}
+    embed_prefix = base.rsplit(".", 1)[0] + ".embed_tokens"
+    (embed,) = module_outputs(graph, embed_prefix)
+    sites[(0, "embed")] = embed
     for i in range(n_layers):
         L = f"{base}.{i}"
         (attn_out,) = module_outputs(graph, f"{L}.self_attn")
