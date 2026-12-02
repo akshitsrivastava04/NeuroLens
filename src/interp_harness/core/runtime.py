@@ -28,16 +28,16 @@ class Harness:
             m[0, positions, 0] = True
         return m 
 
-    def _program(self, taps, patch_sites, add_sites, ids, mask):
+    def _program(self, taps, patch_sites, add_sites, ids, mask, lrp=None):
         if self._ep is None: 
             self._ep = capture(self.model, ids, mask, dynamic_seq=True)
-        key = (tuple(taps), tuple(patch_sites), tuple(add_sites))
+        key = (tuple(taps), tuple(patch_sites), tuple(add_sites), lrp)
         if key not in self._programs:
-            gm = rewrite(self._ep, self.n_layers, taps=list(taps), patches=list(patch_sites), adds=list(add_sites))
+            gm = rewrite(self._ep, self.n_layers, taps=list(taps), patches=list(patch_sites), adds=list(add_sites), lrp=lrp)
             self._programs[key] = torch.compile(gm, fullgraph=True) if self.compile else gm 
         return self._programs[key]
 
-    def forward_with_deltas(self, prompt, taps, add_sites):
+    def forward_with_deltas(self, prompt, taps, add_sites, lrp=None):
         """
         Forwarrd with zero-valued, grad-enabled add inputs at `add_sites`
         """
@@ -45,12 +45,12 @@ class Harness:
         ids, mask = self._encode(prompt)
         seq = ids.shape[1]
         deltas = {s: torch.zeros(1, seq, self.hidden, device=self.device, requires_grad=True) for s in add_sites}
-        prog = self._program(taps, [], add_sites, ids, mask)
+        prog = self._program(taps, [], add_sites, ids, mask, lrp=lrp)
         logits, *acts = prog(ids, mask, *deltas.values())
         return logits, dict(zip(taps, acts)), deltas 
     
     @torch.no_grad()
-    def run(self, prompt, taps=(), patches=None, adds=None):
+    def run(self, prompt, taps=(), patches=None, adds=None, lrp=None):
         """patches : {(layer, site): (value, positions)}; positions=None means all tokens"""
         patches, adds = patches or {}, adds or {}
         ids, mask = self._encode(prompt)
@@ -70,13 +70,13 @@ class Harness:
         logits, *acts = prog(ids, mask, *args)
         return logits, dict(zip(taps, acts))
 
-    def run_with_grad(self, prompt, sites, metric):
+    def run_with_grad(self, prompt, sites, metric, lrp=None):
         """Gradient of a scalar metric w.r.t. activations at `sites`.
 
         metric: function logits -> scalar tensor.
         Returns (metric value, {site: activation}, {site: d metric / d activation}).
         """
-        logits, acts, deltas = self.forward_with_deltas(prompt, sites, sites)
+        logits, acts, deltas = self.forward_with_deltas(prompt, sites, sites, lrp=lrp)
         value = metric(logits)
         grads = torch.autograd.grad(value, list(deltas.values()))
         return (

@@ -31,7 +31,7 @@ def kept_positions(T, skip_first):
         raise ValueError(f"prompt too short: {T} tokens, need > {skip_first + 1}")
     return torch.arange(skip_first, T - 1)
 
-def jacobian_sums(h, prompt, layers, rows=None, batch_rows=1, skip_first=None):
+def jacobian_sums(h, prompt, layers, rows=None, batch_rows=1, skip_first=None, lrp=None):
     """
     For one prompt and each layer l: 
         S_l[k, :] = sum_t, sum_{t` >= t} d h_final[t', k]/ d h_l[t, :]
@@ -40,7 +40,7 @@ def jacobian_sums(h, prompt, layers, rows=None, batch_rows=1, skip_first=None):
 
     final = (h.n_layers -1, "resid_post")
     sources = [(l, "resid_post") for l in layers]
-    _, acts, deltas = h.forward_with_deltas(prompt, taps=[final], add_sites=sources)
+    _, acts, deltas = h.forward_with_deltas(prompt, taps=[final], add_sites=sources, lrp=lrp)
 
     out = acts[final][0]
     T = out.shape[0]
@@ -63,12 +63,12 @@ def jacobian_sums(h, prompt, layers, rows=None, batch_rows=1, skip_first=None):
     n = T * (T + 1) // 2 if skip_first is None else len(keep)
     return S, n
 
-def fit_jlens(h, prompts, layers, rows=None, batch_rows=1, skip_first=None, verbose=False):
+def fit_jlens(h, prompts, layers, rows=None, batch_rows=1, skip_first=None, verbose=False, lrp=None):
     """Mean Jacobian per layer, averaged uniformly over all (t, t` >= t) pairs of all prompts"""
     
     total, count, t0 = None, 0, time.time()
     for i, p in enumerate(prompts):
-        S, n = jacobian_sums(h, p, layers, rows, batch_rows, skip_first)
+        S, n = jacobian_sums(h, p, layers, rows, batch_rows, skip_first, lrp=lrp)
         total = S if total is None else {l: total[l] + S[l] for l in layers}
         count += n
         if verbose:
@@ -99,3 +99,4 @@ def save_jlens(J, path, meta=None):
 def load_jlens(path, device="cpu"):
     """Load {layer: J matrix} saved by save_jlens."""
     return {int(k[1:]): v for k, v in load_file(str(path), device=str(device)).items()}
+

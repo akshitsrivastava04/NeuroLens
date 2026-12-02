@@ -20,25 +20,15 @@ def fit_routers(h, prompts, layers, n_clusters=8, dim=64, skip_first=16, seed=0)
             pooled[l].append(acts[(l, "resid_post")][0, keep].cpu())
     return {l: fit_router(torch.cat(pooled[l]), n_clusters, dim, seed) for l in layers}
 
-def count_weights(counts):
-    """Weights that make the expert mixture equal the pooled (masked) Jacobian."""
-    return {l: c.float() / c.sum() for l, c in counts.items()}
 
-def fit_centroids(h, prompts, layers, n_clusters=8, seed=0):
-    """k-means centroids of each layer's source activations, ovber all positions"""
-    sites = [(l, "resid_post") for l in layers]
-    data = collect(h, prompts, sites, positions="all")
-    return {l: kmeans(data["acts"][(l, "resid_post")].float(), n_clusters, seed=seed)[0]
-            for l in layers}
-
-def expert_jacobian_sums(h, prompt, layers, routers, skip_first=16, rows=None, batch_rows=1):
+def expert_jacobian_sums(h, prompt, layers, routers, skip_first=16, rows=None, batch_rows=1, lrp=None):
     """Per-cluster row sums over kept sources t (cotangent on kept targets t').
 
     Returns ({layer: (E, n_rows, hidden)}, {layer: (E,) kept-position counts}).
     """
     final = (h.n_layers - 1, "resid_post")
     sources = [(l, "resid_post") for l in layers]
-    _, acts, deltas = h.forward_with_deltas(prompt, taps=[final] + sources, add_sites=sources)
+    _, acts, deltas = h.forward_with_deltas(prompt, taps=[final] + sources, add_sites=sources, lrp=lrp)
 
     out = acts[final][0]
     T = out.shape[0]
@@ -65,12 +55,12 @@ def expert_jacobian_sums(h, prompt, layers, routers, skip_first=16, rows=None, b
     return S, counts
 
 def fit_experts(h, prompts, layers, routers, skip_first=16, min_positions=50,
-                rows=None, batch_rows=1, verbose=False):
+                rows=None, batch_rows=1, verbose=False, lrp=None):
     """Experts = per-cluster row sums / kept-position counts. Clusters with fewer than
     `min_positions` fall back to the pooled Jacobian. Returns (experts, counts, fallback)."""
     tot_S, tot_c, t0 = None, None, time.time()
     for i, p in enumerate(prompts):
-        S, c = expert_jacobian_sums(h, p, layers, routers, skip_first, rows, batch_rows)
+        S, c = expert_jacobian_sums(h, p, layers, routers, skip_first, rows, batch_rows, lrp=lrp)
         if tot_S is None:
             tot_S, tot_c = S, c
         else:
@@ -89,10 +79,9 @@ def fit_experts(h, prompts, layers, routers, skip_first=16, min_positions=50,
         experts[l], fallback[l] = ex, fb
     return experts, tot_c, fallback
 
-
-def pair_weights(pairs):
-    """Weights that make the expert mixture equal the plain J-lens."""
-    return {l: p / p.sum() for l, p in pairs.items()}
+def count_weights(counts):
+    """Weights that make the expert mixture equal the pooled (masked) Jacobian."""
+    return {l: c.float() / c.sum() for l, c in counts.items()}
 
 
 def combine(experts, weights):

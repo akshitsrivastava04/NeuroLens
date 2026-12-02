@@ -3,10 +3,12 @@
 import re
 import torch
 from torch.fx.graph import CodeGen
-from interp_harness.core.sites import find_sites 
+
+from interp_harness.core.lrp import apply_lrp, find_lrp_nodes
+from interp_harness.core.sites import find_sites
 
 
-def rewrite(ep, n_layers, taps=(), patches=(), adds=()):
+def rewrite(ep, n_layers, taps=(), patches=(), adds=(), lrp=None):
     """
     Build a plain GraphModule with taps and patch points 
 
@@ -20,17 +22,19 @@ def rewrite(ep, n_layers, taps=(), patches=(), adds=()):
     tap_nodes = [sites[k] for k in taps]
     patch_at = {sites[k]: k for k in patches}
     add_at = {sites[k]: k for k in adds}
+    lrp_nodes = find_lrp_nodes(src.graph) if lrp is not None else None
     last_ph = [n for n in src.graph.nodes if n.op == "placeholder"][-1]
 
     new = torch.fx.Graph()
     new._codegen = CodeGen()
     env, patch_inputs, add_inputs = {}, {}, {}
+    tap_out = []
 
     for node in src.graph.nodes:
         if node.op == "output":
             orig = node.args[0]
             orig = list(orig) if isinstance(orig, (tuple, list)) else [orig]
-            tap_out = [env[t] for t in tap_nodes]          # what we actually return
+            tap_out = [env[t] for t in tap_nodes]        
             new.output(tuple([env[n] for n in orig] + tap_out))
             continue
 
@@ -38,6 +42,9 @@ def rewrite(ep, n_layers, taps=(), patches=(), adds=()):
             continue
         
         env[node] = new.node_copy(node, lambda n: env[n])
+
+        if lrp_nodes is not None:               
+            env[node] = apply_lrp(new, node, env, lrp, lrp_nodes)
 
         if node is last_ph: 
             for layer, name in patches:
