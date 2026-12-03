@@ -1,0 +1,153 @@
+{
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "tokens": 90,
+  "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU",
+  "torch": "2.13.0+cu130",
+  "results": {
+    "hooks-eager": {
+      "plain": {
+        "first_s": 0.06,
+        "median_ms": 39.52,
+        "peak_mb": 2058,
+        "graphs_in_loop": 0
+      },
+      "tap-all": {
+        "first_s": 0.04,
+        "median_ms": 38.01,
+        "peak_mb": 2065,
+        "graphs_in_loop": 0,
+        "correct": true
+      },
+      "steer": {
+        "first_s": 0.04,
+        "median_ms": 30.94,
+        "peak_mb": 2058,
+        "graphs_in_loop": 0,
+        "correct": true
+      },
+      "steer-new-vec": {
+        "first_s": 0.03,
+        "median_ms": 26.12,
+        "peak_mb": 2058,
+        "graphs_in_loop": 0,
+        "correct": true
+      }
+    },
+    "hooks-compiled": {
+      "plain": {
+        "first_s": 3.31,
+        "median_ms": 24.72,
+        "peak_mb": 2058,
+        "graphs_in_loop": 0
+      },
+      "tap-all": {
+        "first_s": 0.02,
+        "median_ms": 24.99,
+        "peak_mb": 2058,
+        "graphs_in_loop": 0,
+        "correct": false
+      },
+      "steer": {
+        "first_s": 0.03,
+        "median_ms": 24.46,
+        "peak_mb": 2058,
+        "graphs_in_loop": 0,
+        "correct": false
+      },
+      "steer-new-vec": {
+        "first_s": 0.02,
+        "median_ms": 24.55,
+        "peak_mb": 2058,
+        "graphs_in_loop": 0,
+        "correct": false
+      }
+    },
+    "hooks-recompiled": {
+      "plain": {
+        "first_s": 3.38,
+        "median_ms": 24.39,
+        "peak_mb": 2058,
+        "graphs_in_loop": 0
+      },
+      "tap-all": {
+        "first_s": 3.14,
+        "median_ms": 24.28,
+        "peak_mb": 2080,
+        "graphs_in_loop": 0,
+        "correct": true
+      },
+      "steer": {
+        "first_s": 16.05,
+        "median_ms": 24.47,
+        "peak_mb": 2058,
+        "graphs_in_loop": 0,
+        "correct": true
+      },
+      "steer-new-vec": {
+        "first_s": 0.02,
+        "median_ms": 24.57,
+        "peak_mb": 2058,
+        "graphs_in_loop": 0,
+        "correct": true
+      }
+    },
+    "neurolens-eager": {
+      "plain": {
+        "first_s": 4.6,
+        "median_ms": 26.43,
+        "peak_mb": 2058,
+        "graphs_in_loop": 0
+      },
+      "tap-all": {
+        "first_s": 0.58,
+        "median_ms": 26.51,
+        "peak_mb": 2065,
+        "graphs_in_loop": 0,
+        "correct": true
+      },
+      "steer": {
+        "first_s": 0.51,
+        "median_ms": 26.61,
+        "peak_mb": 2118,
+        "graphs_in_loop": 0,
+        "correct": true
+      },
+      "steer-new-vec": {
+        "first_s": 0.03,
+        "median_ms": 26.78,
+        "peak_mb": 2118,
+        "graphs_in_loop": 0,
+        "correct": true
+      }
+    },
+    "neurolens-compiled": {
+      "plain": {
+        "first_s": 6.77,
+        "median_ms": 24.57,
+        "peak_mb": 2058,
+        "graphs_in_loop": 0
+      },
+      "tap-all": {
+        "first_s": 3.17,
+        "median_ms": 24.28,
+        "peak_mb": 2065,
+        "graphs_in_loop": 0,
+        "correct": true
+      },
+      "steer": {
+        "first_s": 3.17,
+        "median_ms": 24.47,
+        "peak_mb": 2118,
+        "graphs_in_loop": 0,
+        "correct": true
+      },
+      "steer-new-vec": {
+        "first_s": 0.02,
+        "median_ms": 24.6,
+        "peak_mb": 2118,
+        "graphs_in_loop": 0,
+        "correct": true
+      }
+    }
+  }
+}

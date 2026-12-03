@@ -26,6 +26,8 @@ becomes part of the program itself.
                     logits + activations ◄── run eager or torch.compile(fullgraph=True)
 ```
 
+- **Benchmarked against hooks:** same speed and memory as compiled hooks, but correct by construction: hooks added after `torch.compile` are silently ignored ([benchmark](benchmarks/README.md)).
+
 What that buys you:
 
 - **No hooks anywhere in the core.** `grep register_forward_hook src/` returns nothing.
