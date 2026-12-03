@@ -1,13 +1,14 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "neuro-lens"
+name = "neurolens-interp"
 version = "0.1.0"
 description = "Hook-free mechanistic interpretability harness built on graph rewriting"
 readme = "README.md"
-license = { text = "Apache-2.0" }
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
 authors = [{ name = "Akshit Srivastava" }]
 dependencies = [

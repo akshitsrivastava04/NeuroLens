@@ -43,10 +43,12 @@ What that buys you:
 
 ## ▚ Install
 
+
 ```bash
-git clone https://github.com/akshitsrivastava04/NeuroLens
-cd NeuroLens && pip install -e .
+pip install neurolens-interp         
 ```
+
+From source: `git clone https://github.com/akshitsrivastava04/NeuroLens && pip install -e NeuroLens`
 
 Python 3.10+, PyTorch, Transformers. A GPU helps for Jacobian methods; everything runs on CPU.
 
