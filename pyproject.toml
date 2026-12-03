@@ -29,6 +29,7 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 log_level = "WARNING"
+markers = ["slow: loads a model (tests using the lm fixture)"]
 
 [tool.ruff]
 line-length = 100

@@ -4,10 +4,9 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 import gc
 import os
 
-MODELS = [
-    "Qwen/Qwen2.5-0.5B-Instruct",
-    "meta-llama/Llama-3.2-1B-Instruct",
-]
+MODELS = os.environ.get(
+    "NEUROLENS_MODELS", "Qwen/Qwen2.5-0.5B-Instruct,meta-llama/Llama-3.2-1B-Instruct").split(",")
+
 if os.environ.get("NEUROLENS_BIG_MODELS"):        # opt in on machines with more RAM
     MODELS.append("HuggingFaceTB/SmolLM2-1.7B-Instruct")
 
@@ -21,4 +20,9 @@ def lm(request):
     del model
     torch._dynamo.reset()   # drop compiled graphs (and their weight references)
     gc.collect() 
-    
+
+def pytest_collection_modifyitems(items):
+    """Tests that load a model (the `lm` fixture) are slow: CI's fast job skips them."""
+    for item in items:
+        if "lm" in getattr(item, "fixturenames", ()):
+            item.add_marker(pytest.mark.slow)
