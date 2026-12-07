@@ -4,7 +4,9 @@ import pytest
 import torch
 
 from neurolens.adapters import base
-from neurolens.adapters.base import LLAMA_LIKE, get_adapter, register_adapter
+from neurolens.adapters.base import (
+    LLAMA_LIKE, get_adapter, is_supported, register_adapter, supported_families,
+)
 from neurolens.core.runtime import Harness
 
 PROMPT = "The Eiffel Tower is in the city of"
@@ -45,3 +47,15 @@ def test_two_names_one_node_refused(lm):
     v = torch.zeros(h.hidden, device=h.device)
     with pytest.raises(ValueError, match="same graph node"):
         h.run(PROMPT, adds={(3, "resid_pre"): (v, None), (2, "resid_post"): (v, None)})
+
+def test_supported_families_lists_registry(monkeypatch):
+    monkeypatch.setattr(base, "_REGISTRY", dict(base._REGISTRY))
+    assert supported_families() == sorted(["llama", "qwen2"])
+    register_adapter("toy", LLAMA_LIKE)
+    assert "toy" in supported_families()
+
+
+def test_is_supported():
+    yes = SimpleNamespace(config=SimpleNamespace(model_type="qwen2"))
+    no = SimpleNamespace(config=SimpleNamespace(model_type="toy"))
+    assert is_supported(yes) and not is_supported(no)
