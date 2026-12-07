@@ -1,6 +1,7 @@
 """J-lens (Gurnee et al., 2026): decode layer l after transporting it with the mean Jacobian of the final residual stream w.r.t. layer l. """
 
 import torch 
+from neurolens.utils.progress import Progress, print_progress
 import time
 from neurolens.methods.lenses import _norm_and_unembed
 from safetensors.torch import load_file, save_file
@@ -63,16 +64,19 @@ def jacobian_sums(h, prompt, layers, rows=None, batch_rows=1, skip_first=None, l
     n = T * (T + 1) // 2 if skip_first is None else len(keep)
     return S, n
 
-def fit_jlens(h, prompts, layers, rows=None, batch_rows=1, skip_first=None, verbose=False, lrp=None):
+def fit_jlens(h, prompts, layers, rows=None, batch_rows=1, skip_first=None, verbose=False, lrp=None, progress=None, cancel=None):
     """Mean Jacobian per layer, averaged uniformly over all (t, t` >= t) pairs of all prompts"""
     
-    total, count, t0 = None, 0, time.time()
+    if verbose and progress is None:
+        progress = print_progress
+    pg = Progress("fit_jlens", len(prompts), progress, cancel)
+    pg.check()
+    total, count = None, 0
     for i, p in enumerate(prompts):
         S, n = jacobian_sums(h, p, layers, rows, batch_rows, skip_first, lrp=lrp)
         total = S if total is None else {l: total[l] + S[l] for l in layers}
         count += n
-        if verbose:
-            print(f"[{i + 1}/{len(prompts)}] {count} units, {time.time() - t0:.0f}s", flush=True)
+        pg.step(units=count)
     return {l: total[l] / count for l in layers}
 
 @torch.no_grad()
