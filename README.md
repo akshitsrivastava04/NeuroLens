@@ -85,6 +85,11 @@ plus receiver sites `attn_in`, `mlp_in`, `readout_in` for edge-level work.
 
 <img src="assets/divider.svg" width="100%">
 
+**Public API:** the names in `neurolens.__all__` (e.g. `Harness`, `supported_families`,
+`activation_stats`, `Cancelled`). Everything else may change between minor versions.
+`Harness.structure()` lists a model's parts and every site; long-running calls accept
+`progress=` and `cancel=`.
+
 ## ▚ Methods
 
 | Read | Write | Gradients | Lenses | Validate / export |

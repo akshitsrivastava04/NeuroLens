@@ -9,11 +9,11 @@ from neurolens.adapters import (
 )
 from neurolens.core.runtime import Harness
 from neurolens.utils.progress import Cancelled
-
+from neurolens.read.stats import activation_stats
 try:
     __version__ = version("neurolens-interp")
 except PackageNotFoundError:
     __version__ = "0.0.0+unknown"
 
 __all__ = ["__version__", "Harness", "Adapter", "LLAMA_LIKE", "get_adapter", "register_adapter",
-           "supported_families", "is_supported", "Cancelled"]
+           "supported_families", "is_supported", "Cancelled", "activation_stats"]
