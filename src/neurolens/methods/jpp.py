@@ -5,20 +5,24 @@ a drop-in replacement for the J-lens.
 """
 import time 
 import torch 
+from neurolens.utils.progress import Progress, print_progress
 
 from neurolens.methods.jlens import _row_grads, kept_positions
 from neurolens.utils.router import fit_router
 from neurolens.core.lrp import RLENS
 
-def fit_routers(h, prompts, layers, n_clusters=8, dim=64, skip_first=16, seed=0):
+def fit_routers(h, prompts, layers, n_clusters=8, dim=64, skip_first=16, seed=0, progress=None, cancel=None):
     """One frozen router per layer, fitted on pooled kept-position activations."""
     taps = [(l, "resid_post") for l in layers]
     pooled = {l: [] for l in layers}
+    pg = Progress("fit_routers", len(prompts), progress, cancel)
+    pg.check()
     for p in prompts:
         _, acts = h.run(p, taps=taps)
         keep = kept_positions(acts[taps[0]].shape[1], skip_first).to(h.device)
         for l in layers:
             pooled[l].append(acts[(l, "resid_post")][0, keep].cpu())
+        pg.step()
     return {l: fit_router(torch.cat(pooled[l]), n_clusters, dim, seed) for l in layers}
 
 
@@ -56,10 +60,14 @@ def expert_jacobian_sums(h, prompt, layers, routers, skip_first=16, rows=None, b
     return S, counts
 
 def fit_experts(h, prompts, layers, routers, skip_first=16, min_positions=50,
-                rows=None, batch_rows=1, verbose=False, lrp=RLENS):
+                rows=None, batch_rows=1, verbose=False, lrp=RLENS, progress=None, cancel=None):
     """Experts = per-cluster row sums / kept-position counts. Clusters with fewer than
     `min_positions` fall back to the pooled Jacobian. Returns (experts, counts, fallback)."""
-    tot_S, tot_c, t0 = None, None, time.time()
+    if verbose and progress is None:
+        progress = print_progress
+    pg = Progress("fit_experts", len(prompts), progress, cancel)
+    pg.check()
+    tot_S, tot_c = None, None
     for i, p in enumerate(prompts):
         S, c = expert_jacobian_sums(h, p, layers, routers, skip_first, rows, batch_rows, lrp=lrp)
         if tot_S is None:
@@ -67,8 +75,7 @@ def fit_experts(h, prompts, layers, routers, skip_first=16, min_positions=50,
         else:
             tot_S = {l: tot_S[l] + S[l] for l in layers}
             tot_c = {l: tot_c[l] + c[l] for l in layers}
-        if verbose:
-            print(f"[{i + 1}/{len(prompts)}] {time.time() - t0:.0f}s", flush=True)
+        pg.step()
 
     experts, fallback = {}, {}
     for l in layers:
