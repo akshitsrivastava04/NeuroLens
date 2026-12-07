@@ -1,4 +1,5 @@
 import torch 
+from operator import attrgetter
 from neurolens.core.capture import capture 
 from neurolens.core.rewrite import rewrite 
 from neurolens.adapters.base import get_adapter
@@ -39,6 +40,56 @@ class Harness:
             self._programs[key] = torch.compile(gm, fullgraph=True) if self.compile else gm
         return self._programs[key]
 
+    def structure(self):
+        """JSON-serializable description of the model: config, parts and every site,
+        in forward order. Static: no forward pass needed."""
+        a, cfg, L, m = self.adapter, self.model.config, self.n_layers, self.model
+
+        def mod(path):
+            return attrgetter(path)(m)
+
+        def params(module):
+            return sum(p.numel() for p in module.parameters())
+
+        def site(layer, name, kind, same_as=None):
+            s = {"layer": layer, "name": name, "kind": kind}
+            if same_as is not None:
+                s["same_as"] = list(same_as)
+            return s
+
+        layers = []
+        for i in range(L):
+            base = f"{a.layers}.{i}"
+            parts = {}
+            for part in ("attn_norm", "attn", "mlp_norm", "mlp"):
+                path = f"{base}.{getattr(a, part)}"
+                parts[part] = {"path": path, "params": params(mod(path))}
+            prev = (0, "embed") if i == 0 else (i - 1, "resid_post")
+            layers.append({
+                "index": i, "path": base, "params": params(mod(base)), "parts": parts,
+                "sites": [site(i, "resid_pre", "stream", same_as=prev),
+                          site(i, "attn_in", "receiver"), site(i, "attn_out", "component"),
+                          site(i, "resid_mid", "stream"),
+                          site(i, "mlp_in", "receiver"), site(i, "mlp_out", "component"),
+                          site(i, "resid_post", "stream")],
+            })
+
+        return {
+            "model_type": cfg.model_type,
+            "name": getattr(cfg, "_name_or_path", None),
+            "n_layers": L, "hidden_size": self.hidden, "vocab_size": cfg.vocab_size,
+            "n_heads": getattr(cfg, "num_attention_heads", None),
+            "n_kv_heads": getattr(cfg, "num_key_value_heads", None),
+            "intermediate_size": getattr(cfg, "intermediate_size", None),
+            "params": params(m),
+            "embed": {"path": a.embed, "params": params(mod(a.embed)),
+                      "sites": [site(0, "embed", "stream")]},
+            "layers": layers,
+            "head": {"final_norm": a.final_norm, "unembed": a.unembed,
+                     "sites": [site(L, "readout_in", "receiver")]},
+        }
+    
+    
     def forward_with_deltas(self, prompt, taps, add_sites, lrp=None):
         """
         Forwarrd with zero-valued, grad-enabled add inputs at `add_sites`
