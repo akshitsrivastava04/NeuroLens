@@ -4,8 +4,8 @@ title: "NeuroLens: hook-free mechanistic interpretability by graph rewriting"
 authors:
   - family-names: Srivastava
     given-names: Akshit
-version: 0.1.0
-date-released: 2026-12-03
+version: 0.1.1
+date-released: 2026-12-07
 license: Apache-2.0
 repository-code: "https://github.com/akshitsrivastava04/NeuroLens"
 keywords:
