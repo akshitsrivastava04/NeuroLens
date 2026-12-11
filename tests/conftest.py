@@ -5,9 +5,10 @@ import gc
 import os
 
 MODELS = os.environ.get(
-    "NEUROLENS_MODELS", "Qwen/Qwen2.5-0.5B-Instruct,meta-llama/Llama-3.2-1B-Instruct").split(",")
+    "NEUROLENS_MODELS",
+    "Qwen/Qwen2.5-0.5B-Instruct,meta-llama/Llama-3.2-1B-Instruct,Qwen/Qwen3-0.6B").split(",")
 
-if os.environ.get("NEUROLENS_BIG_MODELS"):        # opt in on machines with more RAM
+if os.environ.get("NEUROLENS_BIG_MODELS"):       
     MODELS.append("HuggingFaceTB/SmolLM2-1.7B-Instruct")
 
 ATOL = 1e-4
@@ -18,7 +19,7 @@ def lm(request):
     model = AutoModelForCausalLM.from_pretrained(request.param, dtype=torch.float32).eval()
     yield tok, model
     del model
-    torch._dynamo.reset()   # drop compiled graphs (and their weight references)
+    torch._dynamo.reset()  
     gc.collect() 
 
 def pytest_collection_modifyitems(items):

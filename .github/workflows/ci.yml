@@ -35,7 +35,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 150
     env:
-      NEUROLENS_MODELS: Qwen/Qwen2.5-0.5B-Instruct
+      NEUROLENS_MODELS: Qwen/Qwen2.5-0.5B-Instruct,Qwen/Qwen3-0.6B
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

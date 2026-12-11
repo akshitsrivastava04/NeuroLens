@@ -28,7 +28,7 @@ def test_single_site_matches_tap_then_patch(lm):
     h = Harness(model, tok)
     site = (h.n_layers // 2, "resid_post")
     _, clean = h.run(PROMPT, taps=[site])
-    d = clean[site][0, -1].clone()                              
+    d = clean[site][0].mean(0)                             
     ref, _ = h.run(PROMPT, patches={site: (_project(clean[site], d), None)})
     out, _ = directional_ablate(h, PROMPT, d, [site])
     assert torch.allclose(out, ref, atol=1e-3 * ref.abs().max().item())
