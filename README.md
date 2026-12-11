@@ -128,7 +128,7 @@ See [`examples/probe_to_vllm_hook.py`](examples/probe_to_vllm_hook.py).
 | Qwen2 / Qwen2.5 | Qwen2.5-0.5B-Instruct | ✅ supported, CI |
 | Qwen3 (dense) | Qwen3-0.6B | ✅ supported, CI |
 | Llama 2 / 3.x and `llama`-type models | Llama-3.2-1B-Instruct, SmolLM2-1.7B | ✅ supported, CI |
-| Mistral | — | expected to work: `register_adapter(...)` |
+| Mistral | tiny random-weight model (structure and parity) | ✅ supported, CI |
 | GPT-2, Gemma | — | planned (v0.2) |
 
 Adding a family with the same layout is one line:

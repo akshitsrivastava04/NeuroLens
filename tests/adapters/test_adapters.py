@@ -27,7 +27,7 @@ def test_unknown_family_fails_clearly():
 
 
 def test_register_adapter(monkeypatch):
-    monkeypatch.setattr(base, "_REGISTRY", dict(base._REGISTRY))     # don't leak into other tests
+    monkeypatch.setattr(base, "_REGISTRY", dict(base._REGISTRY))     
     register_adapter("toy", LLAMA_LIKE)
     assert get_adapter(SimpleNamespace(config=SimpleNamespace(model_type="toy"))) is LLAMA_LIKE
 
@@ -50,7 +50,7 @@ def test_two_names_one_node_refused(lm):
 
 def test_supported_families_lists_registry(monkeypatch):
     monkeypatch.setattr(base, "_REGISTRY", dict(base._REGISTRY))
-    assert supported_families() == sorted(["llama", "qwen2", "qwen3"])
+    assert supported_families() == sorted(["llama", "mistral", "qwen2", "qwen3"])
     register_adapter("toy", LLAMA_LIKE)
     assert "toy" in supported_families()
 
