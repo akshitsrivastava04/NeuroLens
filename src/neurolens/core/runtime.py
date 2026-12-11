@@ -40,6 +40,16 @@ class Harness:
             self._programs[key] = torch.compile(gm, fullgraph=True) if self.compile else gm
         return self._programs[key]
 
+    def head_mask(self, seq, heads, positions=None, n_heads=None):
+        """Bool mask (1, n_heads, seq, 1) selecting `heads` at `positions` (all if None),
+        for patches/adds on attn_q/k/v/z sites."""
+        n_heads = n_heads or self.model.config.num_attention_heads
+        m = torch.zeros(1, n_heads, seq, 1, dtype=torch.bool, device=self.device)
+        pos = slice(None) if positions is None else list(positions)
+        for hd in heads:
+            m[0, hd, pos, 0] = True
+        return m
+    
     def structure(self):
         """JSON-serializable description of the model: config, parts and every site,
         in forward order. Static: no forward pass needed."""
@@ -69,6 +79,8 @@ class Harness:
                 "index": i, "path": base, "params": params(mod(base)), "parts": parts,
                 "sites": [site(i, "resid_pre", "stream", same_as=prev),
                           site(i, "attn_in", "receiver"), site(i, "attn_out", "component"),
+                          site(i, "attn_q", "head"), site(i, "attn_k", "head"),
+                          site(i, "attn_v", "head"), site(i, "attn_z", "head"),
                           site(i, "resid_mid", "stream"),
                           site(i, "mlp_in", "receiver"), site(i, "mlp_out", "component"),
                           site(i, "resid_post", "stream")],
@@ -79,6 +91,7 @@ class Harness:
             "name": getattr(cfg, "_name_or_path", None),
             "n_layers": L, "hidden_size": self.hidden, "vocab_size": cfg.vocab_size,
             "n_heads": getattr(cfg, "num_attention_heads", None),
+            "head_dim": getattr(cfg, "head_dim", None) or self.hidden // cfg.num_attention_heads,
             "n_kv_heads": getattr(cfg, "num_key_value_heads", None),
             "intermediate_size": getattr(cfg, "intermediate_size", None),
             "params": params(m),
@@ -115,12 +128,14 @@ class Harness:
         patch_sites, add_sites, args = list(patches), list(adds), []
         for site in patch_sites:
             value, positions = patches[site]
-            args += [value, self._mask(seq, positions)]
+            m = positions.to(self.device) if torch.is_tensor(positions) else self._mask(seq, positions)
+            args += [value, m]
 
         for site in add_sites:
             vec, positions = adds[site]
             vec = vec.to(self.device)
-            args.append(self._mask(seq, positions).to(vec.dtype) * vec)
+            m = positions.to(self.device) if torch.is_tensor(positions) else self._mask(seq, positions)
+            args.append(m.to(vec.dtype) * vec)
 
         proj_sites = list(projects)
         for site in proj_sites:

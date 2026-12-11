@@ -26,11 +26,13 @@ def test_structure_is_json_and_matches_config(lm):
 def test_every_listed_site_can_be_tapped(lm):
     tok, model = lm
     h = Harness(model, tok)
-    sites = [(x["layer"], x["name"]) for x in _all_sites(h.structure())]
-    _, acts = h.run(PROMPT, taps=sites)                            
+    s = h.structure()
+    sites = _all_sites(s)
+    _, acts = h.run(PROMPT, taps=[(x["layer"], x["name"]) for x in sites])
     T = len(tok(PROMPT)["input_ids"])
-    for site in sites:
-        assert acts[site].shape == (1, T, h.hidden), site
+    for x in sites:
+        want = (1, s["n_heads"], T, s["head_dim"]) if x["kind"] == "head" else (1, T, h.hidden)
+        assert acts[(x["layer"], x["name"])].shape == want, x
 
 
 def test_aliases_point_at_the_same_activation(lm):
