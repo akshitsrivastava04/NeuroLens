@@ -26,8 +26,7 @@ class Adapter:
 
 LLAMA_LIKE = Adapter()
 
-_REGISTRY = {"llama": LLAMA_LIKE, "qwen2": LLAMA_LIKE, "qwen3": LLAMA_LIKE}    
-
+_REGISTRY = {"llama": LLAMA_LIKE, "qwen2": LLAMA_LIKE, "qwen3": LLAMA_LIKE,  "mistral": LLAMA_LIKE}             
 def register_adapter(model_type, adapter):
     """Add support for a model family: register_adapter('mistral', LLAMA_LIKE)."""
     _REGISTRY[model_type] = adapter
