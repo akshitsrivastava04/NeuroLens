@@ -30,7 +30,7 @@ def _sites(structure):
     out = list(structure["embed"]["sites"])
     for layer in structure["layers"]:
         out += layer["sites"]
-    return [(s["layer"], s["name"]) for s in out + structure["head"]["sites"]]
+    return out + structure["head"]["sites"]
 
 
 @pytest.mark.parametrize("family", sorted(FAMILIES))
@@ -38,13 +38,16 @@ def test_parity_and_every_site(family, tok):
     model = _tiny(family, tok)
     assert model.config.model_type == family
     h = Harness(model, tok)
-    sites = _sites(h.structure())
-    logits, acts = h.run(PROMPT, taps=sites)
+    s = h.structure()
+    sites = _sites(s)
+    logits, acts = h.run(PROMPT, taps=[(x["layer"], x["name"]) for x in sites])
     ids, mask = h._encode(PROMPT)
     ref = model(input_ids=ids, attention_mask=mask, use_cache=False).logits
     assert torch.allclose(logits, ref, atol=1e-4 * ref.abs().max().item())
     T = ids.shape[1]
-    assert all(acts[s].shape == (1, T, 64) for s in sites)
+    for x in sites:
+        want = (1, s["n_heads"], T, s["head_dim"]) if x["kind"] == "head" else (1, T, 64)
+        assert acts[(x["layer"], x["name"])].shape == want, x
 
 
 @pytest.mark.parametrize("family", sorted(FAMILIES))

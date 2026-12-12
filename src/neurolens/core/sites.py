@@ -46,6 +46,11 @@ def find_sites(graph, n_layers, adapter=None):
         L = f"{base}.{i}"
         (attn_out,) = module_outputs(graph, f"{L}.{a.attn}")
         (mlp_out,) = module_outputs(graph, f"{L}.{a.mlp}")
+        attn = [n for n in graph.nodes if n.op == "call_function" and "scaled_dot_product_attention" in str(n.target) and _inside(n, f"{L}.{a.attn}")]
+        if len(attn) == 1:                                  
+            (sdpa,) = attn
+            sites[(i, "attn_q")], sites[(i, "attn_k")], sites[(i, "attn_v")] = sdpa.args[:3]
+            sites[(i, "attn_z")] = sdpa
         (resid_post,) = module_outputs(graph, L)
         (resid_mid,) = [u for u in attn_out.users if u.target == torch.ops.aten.add.Tensor]
         sites[(i, "resid_pre")] = embed if i == 0 else sites[(i - 1, "resid_post")]
