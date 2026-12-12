@@ -7,6 +7,16 @@ def _o_proj(h, layer):
     a = h.adapter
     return attrgetter(f"{a.layers}.{layer}.{a.attn}.{a.attn_o}")(h.model)
 
+def _logit_dir(h, prompt_acts, target, baseline, pos):
+    a = h.adapter
+    x = prompt_acts[(h.n_layers - 1, "resid_post")][0, pos].float()
+    norm = attrgetter(a.final_norm)(h.model)
+    eps = getattr(norm, "variance_epsilon", getattr(norm, "eps", 1e-6))
+    scale = norm.weight.float() * torch.rsqrt(x.pow(2).mean() + eps)
+    W_U = attrgetter(a.unembed)(h.model).weight.float()
+    d = W_U[target] - (W_U[baseline] if baseline is not None else 0)
+    return scale * d
+
 @torch.no_grad()
 def attention_pattern(h, prompt, layers=None):
     """{layer: (heads, T, T)} attention weights from tapped q, k (causal, default scale).
@@ -43,3 +53,23 @@ def head_out(h, prompt, layers=None):
         outs[l] = torch.einsum("htd,ehd->hte", z, W)
         biases[l] = proj.bias if proj.bias is not None else torch.zeros_like(W[:, 0, 0])
     return outs, biases
+
+@torch.no_grad()
+def head_dla(h, prompt, target, baseline=None, layers=None, pos=-1):
+    """{layer: (heads,)} direct logit attribution of each head at position pos.
+
+    Final-norm scale frozen at the real final residual, so heads + bias + MLPs + embed
+    sum exactly to the logit (difference)."""
+
+    layers = list(range(h.n_layers)) if layers is None else list(layers)
+    taps = [(l, "attn_z") for l in layers] + [(h.n_layers - 1, "resid_post")]
+    _, acts = h.run(prompt, taps=taps)
+    d = _logit_dir(h, acts, target, baseline, pos)
+    out = {}
+    for l in layers:
+        z = acts[(l, "attn_z")][0,:, pos].float()
+        proj = _o_proj(h, l)
+        H, D = z.shape 
+        W = proj.weight.float().view(-1, H, D)
+        out[l] = torch.einsum("hd, ehd->he", z, W) @ d
+    return out
