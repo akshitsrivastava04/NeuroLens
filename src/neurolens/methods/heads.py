@@ -73,3 +73,19 @@ def head_dla(h, prompt, target, baseline=None, layers=None, pos=-1):
         W = proj.weight.float().view(-1, H, D)
         out[l] = torch.einsum("hd, ehd->he", z, W) @ d
     return out
+
+def head_atp(h, clean, corrupt, metric, layers=None):
+    """{layer: (heads,)} attribution-patching estimate of patching each head clean -> corrupt.
+
+    metric: logits -> scalar. First-order: (z_corrupt - z_clean) . d metric / d z at clean."""
+    layers = list(range(h.n_layers)) if layers is None else list(layers)
+    S = [(l, "attn_z") for l in layers]
+    with torch.no_grad():
+        _, corrupt_acts = h.run(corrupt, taps=S)
+    _, clean_acts, grads = h.run_with_grad(clean, S, metric)
+    if clean_acts[S[0]].shape != corrupt_acts[S[0]].shape: 
+        raise ValueError("clean and corrupt prompts must have the same number of tokens")
+    return {
+        l: ((corrupt_acts[s] - clean_acts[s])[0].float() * grads[s][0].float()).sum((1, 2))
+        for (l, _), s in zip(S, S)
+    }
