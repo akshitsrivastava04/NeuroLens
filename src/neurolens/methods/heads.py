@@ -17,6 +17,13 @@ def _logit_dir(h, prompt_acts, target, baseline, pos):
     d = W_U[target] - (W_U[baseline] if baseline is not None else 0)
     return scale * d
 
+def _pattern(q, k):
+    """Causal softmax(q kᵀ / √d) over the last two dims; q, k: (..., T, D)."""
+    T, D = q.shape[-2], q.shape[-1]
+    scores = q @ k.transpose(-1, -2) / D ** 0.5
+    future = torch.ones(T, T, dtype=torch.bool, device=q.device).triu(1)
+    return scores.masked_fill(future, float("-inf")).softmax(-1)
+
 @torch.no_grad()
 def attention_pattern(h, prompt, layers=None):
     """{layer: (heads, T, T)} attention weights from tapped q, k (causal, default scale).
@@ -31,9 +38,7 @@ def attention_pattern(h, prompt, layers=None):
     for l in layers: 
         q, k = acts[(l, "attn_q")][0].float(), acts[(l, "attn_k")][0].float()
         T, D = q.shape[1], q.shape[2]
-        scores = q @ k.transpose(-1, -2) / D ** 0.5
-        future = torch.ones(T, T, dtype=torch.bool, device=q.device).triu(1)
-        out[l] = scores.masked_fill(future, float("-inf")).softmax(-1)
+        out[l] = _pattern(q, k)
     return out 
 
 @torch.no_grad()
@@ -89,3 +94,27 @@ def head_atp(h, clean, corrupt, metric, layers=None):
         l: ((corrupt_acts[s] - clean_acts[s])[0].float() * grads[s][0].float()).sum((1, 2))
         for (l, _), s in zip(S, S)
     }
+
+def head_atp_qk(h, clean, corrupt, metric, layers=None):
+    """AtP* QK fix: {(layer, "q"|"k"): (heads,)} estimated effect of patching each head's
+    queries or keys clean -> corrupt. Attention recomputed exactly; downstream linearised."""
+
+    layers = list(range(h.n_layers) if layers is None else list(layers))
+    qk = [(l, s) for l in layers for s in ("attn_q", "attn_k")]
+    with torch.no_grad():
+        _, noise = h.run(corrupt, taps=qk)
+        _, c = h.run(clean, taps=qk + [(l, "attn_v") for l in layers])
+    _, _, grads = h.run_with_grad(clean, [(l, "attn_z") for l in layers], metric)
+    if noise[qk[0]].shape != c[qk[0]].shape:
+        raise ValueError("clean and corrupt prompts must have the same number of tokens")
+    out = {}
+
+    for l in layers:
+        q, k, v = (c[(l, s)][0].float() for s in ("attn_q", "attn_k", "attn_v"))
+        qn, kn = noise[(l, "attn_q")][0].float(), noise[(l, "attn_k")][0].float()
+        gA = grads[(l, "attn_z")][0].float() @ v.transpose(-1, -2)
+
+        A = _pattern(q, k)
+        out[(l, "q")] = ((_pattern(qn, k) - A) * gA).sum((1,2))
+        out[(l, "k")] = ((_pattern(q, kn) - A) * gA).sum((1,2))
+    return out
