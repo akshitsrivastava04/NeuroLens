@@ -97,7 +97,7 @@ attention output, shape `(1, heads, T, head_dim)`); patch a single head with
 
 | Read | Write | Gradients | Lenses | Validate / export |
 |---|---|---|---|---|
-| Activation cache + disk store | Activation patching | Attribution patching (AtP) | Logit lens | Exact patching vs AtP agreement |
+| Activation cache + disk store | Activation patching | Attribution patching (AtP, per site and per head) | Logit lens | Exact patching vs AtP agreement |
 | Direct logit attribution (per layer, per head) | Zero / mean / resample ablation | Edge attribution patching (EAP) | Tuned lens | Direction check vs random baseline |
 | Linear probes | Steering (diff of means) | Gradient × input, saliency | J-lens (Jacobian) | vLLM-Hook steering export |
 | Causal tracing (ROME) | Directional ablation, in-graph | Jacobians, LRP rules | J++ (routed experts) | |
