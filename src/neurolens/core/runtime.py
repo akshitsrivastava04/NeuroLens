@@ -7,6 +7,8 @@ from neurolens.adapters.base import get_adapter
 class Harness: 
     """User facing entry point: prompts in, logits + named activations out."""
 
+    _HEAD_SITES = ("attn_q", "attn_k", "attn_v", "attn_z")
+
     def __init__(self, model, tokenizer, compile=False):
         self.model = model.eval().requires_grad_(False)
         self.tok = tokenizer
@@ -101,7 +103,15 @@ class Harness:
             "head": {"final_norm": a.final_norm, "unembed": a.unembed,
                      "sites": [site(L, "readout_in", "receiver")]},
         }
-    
+
+    def _site_shape(self, site,  seq):
+        """Activation shape at a site for batch 1: (1, T, hidden) or (1, heads, T, head_dim)."""
+        if site[1] in self._HEAD_SITES:
+            cfg = self.model.config
+            H = cfg.num_attention_heads
+            D = getattr(cfg, "head_dim", None) or self.hidden // H 
+            return (1, H, seq, D)
+        return (1, seq, self.hidden)
     
     def forward_with_deltas(self, prompt, taps, add_sites, lrp=None):
         """
@@ -110,7 +120,7 @@ class Harness:
 
         ids, mask = self._encode(prompt)
         seq = ids.shape[1]
-        deltas = {s: torch.zeros(1, seq, self.hidden, device=self.device, requires_grad=True) for s in add_sites}
+        deltas = {s: torch.zeros(self._site_shape(s, seq), device=self.device, requires_grad=True) for s in add_sites}
         prog = self._program(taps, [], add_sites, ids, mask, lrp=lrp)
         logits, *acts = prog(ids, mask, *deltas.values())
         return logits, dict(zip(taps, acts)), deltas 
