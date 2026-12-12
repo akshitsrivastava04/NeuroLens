@@ -7,6 +7,7 @@ from operator import attrgetter
 class Adapter: 
     layers: str = "model.layers"
     attn: str = "self_attn"
+    attn_o = "o_proj"
     mlp: str = "mlp"
     attn_norm: str = "input_layernorm"  
     mlp_norm: str = "post_attention_layernorm"
