@@ -18,6 +18,8 @@ no code was copied from them unless stated.
   Industrial Scale", 2023.
 - **Edge attribution patching**: Syed, Rager & Conmy, "Attribution Patching Outperforms
   Automated Circuit Discovery", 2023. arXiv:2310.10348
+- **AtP\* (QK fix, GradDrop)**: Kramár, Lieberum, Shah & Nanda, "AtP\*: An efficient and
+  scalable method for localizing LLM behaviour to components", 2024. arXiv:2403.00745
 - **Directional ablation**: Arditi et al., "Refusal in Language Models Is Mediated by a
   Single Direction", 2024. arXiv:2406.11717
 - **Direct logit attribution and per-head decomposition**: Elhage et al., "A Mathematical
