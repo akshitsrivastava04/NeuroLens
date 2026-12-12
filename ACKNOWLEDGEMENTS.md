@@ -20,6 +20,11 @@ no code was copied from them unless stated.
   Automated Circuit Discovery", 2023. arXiv:2310.10348
 - **Directional ablation**: Arditi et al., "Refusal in Language Models Is Mediated by a
   Single Direction", 2024. arXiv:2406.11717
+- **Direct logit attribution and per-head decomposition**: Elhage et al., "A Mathematical
+  Framework for Transformer Circuits", 2021.
+  https://transformer-circuits.pub/2021/framework/index.html
+- **Head-level activation patching**: Wang et al., "Interpretability in the Wild: a Circuit
+  for Indirect Object Identification in GPT-2 small", 2022. arXiv:2211.00593
 
 ## Software
 - **vLLM-Hook** (IBM, https://github.com/IBM/vLLM-Hook): the export targets its public
