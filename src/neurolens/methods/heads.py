@@ -118,3 +118,27 @@ def head_atp_qk(h, clean, corrupt, metric, layers=None):
         out[(l, "q")] = ((_pattern(qn, k) - A) * gA).sum((1,2))
         out[(l, "k")] = ((_pattern(q, kn) - A) * gA).sum((1,2))
     return out
+
+def head_atp_graddrop(h, clean, corrupt, metric, layers=None, per_layer=False):
+    """AtP* GradDrop: (1/(L-1)) Σ_ℓ |AtP with gradient through layer ℓ's outputs dropped|.
+
+    per_layer=True returns {layer: (L, heads)} of the signed per-drop estimates."""
+
+    layers = list(range(h.n_layers)) if layers is None else list(layers)
+    L = h.n_layers
+    S = [(l, "attn_z") for l in layers]
+    outs = [(d, s) for d in range(L) for s in ("attn_out", "mlp_out")]
+    with torch.no_grad():
+        _, noise = h.run(corrupt, taps = S)
+        _, c = h.run(clean, taps = S + outs)
+    T = c[S[0]].shape[2]
+    on = h._mask(T, None)
+    off = torch.zeros_like(on)
+    est = {l: [] for l in layers}
+    for d in range(L):
+        patches = {o: (c[o], on if o[0] == d else off) for o in outs}
+        _, _, g = h.run_with_grad(clean, S, metric, patches=patches)
+        for l, s in zip(layers, S):
+            est[l].append(((noise[s] - c[s])[0].float() * g[s][0].float()).sum((1, 2)))
+    est = {l: torch.stack(v) for l, v in est.items()}            # (L, heads)
+    return est if per_layer else {l: v.abs().sum(0) / (L - 1) for l, v in est.items()}

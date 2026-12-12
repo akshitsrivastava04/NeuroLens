@@ -113,16 +113,21 @@ class Harness:
             return (1, H, seq, D)
         return (1, seq, self.hidden)
     
-    def forward_with_deltas(self, prompt, taps, add_sites, lrp=None):
+    def forward_with_deltas(self, prompt, taps, add_sites, lrp=None, patches=None):
         """
         Forwarrd with zero-valued, grad-enabled add inputs at `add_sites`
         """
-
+        patches = patches or {}
         ids, mask = self._encode(prompt)
         seq = ids.shape[1]
+        patch_sites, args = list(patches), []
+        for site in patch_sites:
+            value, positions = patches[site]
+            m = positions.to(self.device) if torch.is_tensor(positions) else self._mask(seq, positions)
+            args += [value.detach(), m]
         deltas = {s: torch.zeros(self._site_shape(s, seq), device=self.device, requires_grad=True) for s in add_sites}
-        prog = self._program(taps, [], add_sites, ids, mask, lrp=lrp)
-        logits, *acts = prog(ids, mask, *deltas.values())
+        prog = self._program(taps, patch_sites, add_sites, ids, mask, lrp=lrp)
+        logits, *acts = prog(ids, mask, *args, *deltas.values())
         return logits, dict(zip(taps, acts)), deltas 
     
     @torch.no_grad()
@@ -152,17 +157,17 @@ class Harness:
             d = projects[site].to(self.device)
             args.append(d / d.norm())                       
 
-        prog = self._program(taps, patch_sites, add_sites, ids, mask, proj_sites=proj_sites)
+        prog = self._program(taps, patch_sites, add_sites, ids, mask, proj_sites=proj_sites, lrp=lrp)
         logits, *acts = prog(ids, mask, *args)
         return logits, dict(zip(taps, acts))
 
-    def run_with_grad(self, prompt, sites, metric, lrp=None):
+    def run_with_grad(self, prompt, sites, metric, lrp=None, patches=None):
         """Gradient of a scalar metric w.r.t. activations at `sites`.
 
         metric: function logits -> scalar tensor.
         Returns (metric value, {site: activation}, {site: d metric / d activation}).
         """
-        logits, acts, deltas = self.forward_with_deltas(prompt, sites, sites, lrp=lrp)
+        logits, acts, deltas = self.forward_with_deltas(prompt, sites, sites, lrp=lrp, patches=patches)
         value = metric(logits)
         grads = torch.autograd.grad(value, list(deltas.values()))
         return (

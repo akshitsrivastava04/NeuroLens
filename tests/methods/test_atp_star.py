@@ -2,6 +2,8 @@ import torch
 
 from neurolens.core.runtime import Harness
 from neurolens.methods.heads import _pattern, head_atp_qk
+from neurolens.methods.heads import head_atp, head_atp_graddrop
+
 
 CLEAN = "When Mary and John went to the store, John gave a drink to"
 CORRUPT = "When Mary and John went to the store, Mary gave a drink to"
@@ -47,3 +49,28 @@ def test_qk_fix_agrees_with_exact_key_patching(lm):
             for hd in range(est.shape[0])])
     r = torch.corrcoef(torch.stack([est.cpu(), exact]))[0, 1]
     assert r > 0.5, f"AtP* (QK fix) vs exact key patching r={r:.2f}"
+
+
+
+def test_self_patch_leaves_forward_unchanged(lm):
+    tok, model = lm
+    h = Harness(model, tok)
+    l = h.n_layers // 2
+    with torch.no_grad():
+        ref, c = h.run(CLEAN, taps=[(l, "attn_out"), (l, "mlp_out")])
+        lg, _ = h.run(CLEAN, patches={s: (c[s], None) for s in c})
+    assert torch.allclose(lg, ref, atol=1e-5 * ref.abs().max().item())
+
+
+def test_graddrop_structure(lm):
+    """Drops below the head's layer = plain AtP; dropping its own layer = 0."""
+    tok, model = lm
+    h = Harness(model, tok)
+    metric = _metric(tok)
+    l = h.n_layers // 2
+    per = head_atp_graddrop(h, CLEAN, CORRUPT, metric, [l], per_layer=True)[l]
+    plain = head_atp(h, CLEAN, CORRUPT, metric, [l])[l]
+    tol = 1e-4 * plain.abs().max().item() + 1e-6
+    for d in range(l):
+        assert torch.allclose(per[d], plain, atol=tol), f"drop {d}"
+    assert per[l].abs().max() <= tol
