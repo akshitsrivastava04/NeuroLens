@@ -135,6 +135,8 @@ See [`examples/probe_to_vllm_hook.py`](examples/probe_to_vllm_hook.py).
 | Mistral | tiny random-weight model (structure and parity) | ✅ supported, CI |
 | GPT-2, Gemma | — | planned (v0.2) |
 
+**Hardware:** x86-64 and aarch64 (CPU) tested in CI. NVIDIA Jetson / CUDA on ARM is untested: if you have a board, run `python scripts/device_report.py` and paste the output in an issue.
+
 Adding a family with the same layout is one line:
 
 ```python
