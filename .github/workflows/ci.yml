@@ -13,7 +13,11 @@ permissions:
 
 jobs:
   fast:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -26,7 +30,7 @@ jobs:
           pip install torch --index-url https://download.pytorch.org/whl/cpu
           pip install -e ".[dev]"
       - name: Lint (syntax errors and undefined names only)
-        run: ruff check --select E9,F63,F7,F82 src tests examples benchmarks
+        run: ruff check --select E9,F63,F7,F82 src tests examples benchmarks scripts
       - name: Tests without models
         run: pytest -q -m "not slow"
 
