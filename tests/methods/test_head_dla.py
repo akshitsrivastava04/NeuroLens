@@ -37,6 +37,17 @@ def test_components_sum_to_hf_logit_diff(lm):
     _, acts = h.run(PROMPT, taps=taps)
     d = _logit_dir(h, acts, t, b, -1)
     total = sum(acts[k][0, -1].float() @ d for k in taps[:-1])
+    a = h.adapter
+
+    if a.pos_embed:
+        ids, _ = h._encode(PROMPT)
+        total = total + a.module(model, "pos_embed")(torch.arange(ids.shape[1]))[-1].float() @ d
+    
+    norm = a.module(model, "final_norm")
+    if getattr(norm, "bias", None) is not None:
+        W_U = a.module(model, "unembed").weight.float()
+        total = total + (W_U[t] - W_U[b]) @ norm.bias.float()
+
     ids, mask = h._encode(PROMPT)
     logits = model(input_ids=ids, attention_mask=mask, use_cache=False).logits[0, -1].float()
     ref = logits[t] - logits[b]

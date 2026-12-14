@@ -2,20 +2,26 @@
 
 from operator import attrgetter
 import torch 
+from neurolens.methods.dla import frozen_norm_scale
+
 
 def _o_proj(h, layer): 
     a = h.adapter
     return attrgetter(f"{a.layers}.{layer}.{a.attn}.{a.attn_o}")(h.model)
 
+def _o_weight(h, proj, H, D):
+    """o_proj weight as (hidden, H, D), whatever the storage layout."""
+    W = proj.weight.t() if h.adapter.o_proj_transposed else proj.weight
+    return W.reshape(W.shape[0], H, D)
+
 def _logit_dir(h, prompt_acts, target, baseline, pos):
     a = h.adapter
-    x = prompt_acts[(h.n_layers - 1, "resid_post")][0, pos].float()
+    x = prompt_acts[(h.n_layers - 1, "resid_post")][0, pos]
     norm = attrgetter(a.final_norm)(h.model)
-    eps = getattr(norm, "variance_epsilon", getattr(norm, "eps", 1e-6))
-    scale = norm.weight.float() * torch.rsqrt(x.pow(2).mean() + eps)
+    scale, center = frozen_norm_scale(h, norm, x)
     W_U = attrgetter(a.unembed)(h.model).weight.float()
-    d = W_U[target] - (W_U[baseline] if baseline is not None else 0)
-    return scale * d
+    s = scale * (W_U[target] - (W_U[baseline] if baseline is not None else 0))
+    return s - s.mean() if center else s
 
 def _pattern(q, k):
     """Causal softmax(q kᵀ / √d) over the last two dims; q, k: (..., T, D)."""
@@ -54,7 +60,7 @@ def head_out(h, prompt, layers=None):
         z = acts[(l, "attn_z")][0]                             
         proj = _o_proj(h, l)
         H, D = z.shape[0], z.shape[2]
-        W = proj.weight.view(proj.weight.shape[0], H, D)      
+        W = _o_weight(h, proj, H, D)    
         outs[l] = torch.einsum("htd,ehd->hte", z, W)
         biases[l] = proj.bias if proj.bias is not None else torch.zeros_like(W[:, 0, 0])
     return outs, biases
@@ -75,7 +81,7 @@ def head_dla(h, prompt, target, baseline=None, layers=None, pos=-1):
         z = acts[(l, "attn_z")][0,:, pos].float()
         proj = _o_proj(h, l)
         H, D = z.shape 
-        W = proj.weight.float().view(-1, H, D)
+        W = _o_weight(h, proj, H, D).float()
         out[l] = torch.einsum("hd, ehd->he", z, W) @ d
     return out
 

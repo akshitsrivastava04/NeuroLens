@@ -1,4 +1,5 @@
 import torch 
+from neurolens.adapters import get_adapter
 from neurolens.core.capture import capture
 from neurolens.core.rewrite import rewrite
 from tests.conftest import ATOL
@@ -13,7 +14,7 @@ def test_one_graph_many_lengths(lm):
     site = (n // 2, "resid_post")
 
     ep = capture(model, short["input_ids"], short["attention_mask"], dynamic_seq=True)
-    gm = rewrite(ep, n, taps=[site])
+    gm = rewrite(ep, n, taps=[site], adapter=get_adapter(model))
 
     with torch.no_grad():
         for enc in (short, long):
@@ -30,7 +31,7 @@ def test_compiled_patching_without_recompile(lm):
     n, hidden, seq = model.config.num_hidden_layers, model.config.hidden_size, ids.shape[1]
     site = (n // 2, "resid_post")
 
-    gm = rewrite(capture(model, ids, mask), n, taps=[site], patches=[site])
+    gm = rewrite(capture(model, ids, mask), n, taps=[site], patches=[site], adapter=get_adapter(model))
     off = torch.zeros(1, seq, 1, dtype=torch.bool)
     on = ~off
     zeros = torch.zeros(1, seq, hidden)

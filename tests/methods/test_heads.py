@@ -50,7 +50,9 @@ def test_per_head_patch_matches_reference(lm):
         x[..., hd * D:(hd + 1) * D] = z_bad[0, hd]
         return (x,) + args[1:]
 
-    handle = h.model.model.layers[l].self_attn.o_proj.register_forward_pre_hook(swap_head)
+    a = h.adapter
+    o_proj = h.model.get_submodule(f"{a.layers}.{l}.{a.attn}.{a.attn_o}")
+    handle = o_proj.register_forward_pre_hook(swap_head)
     try:
         ids, mask = h._encode(CLEAN)
         ref = model(input_ids=ids, attention_mask=mask, use_cache=False).logits

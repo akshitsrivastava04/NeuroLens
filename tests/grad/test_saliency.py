@@ -1,5 +1,6 @@
 import torch
 
+from neurolens.adapters import get_adapter
 from neurolens.core.runtime import Harness
 from neurolens.grad.attribution import logit_diff
 from neurolens.grad.saliency import input_attribution, label_tokens
@@ -17,7 +18,7 @@ def test_matches_autograd_reference(lm):
     r = input_attribution(h, PROMPT, metric)
 
     ids, mask = h._encode(PROMPT)
-    e = model.model.embed_tokens(ids).detach().requires_grad_(True)
+    e = get_adapter(model).module(model, "embed")(ids).detach().requires_grad_(True)
     logits = model(inputs_embeds=e, attention_mask=mask).logits
     m = logits[0, -1, good] - logits[0, -1, bad]
     (g,) = torch.autograd.grad(m, e)
