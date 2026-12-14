@@ -1,10 +1,13 @@
 import json
 import torch 
+import pytest 
 from neurolens.core.runtime import Harness
 from neurolens.methods.jpp_weights import ReadoutItem
 from neurolens.methods.lenses import logit_lens
 from neurolens.methods.readout_eval import readout_pass
 from neurolens.methods.readout_eval import load_jlens_evals, readout_pass_any
+
+pytestmark = pytest.mark.rms_only
 
 def test_loader_positions(lm, tmp_path):
     tok, _ = lm

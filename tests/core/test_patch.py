@@ -1,5 +1,6 @@
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
+from neurolens.adapters import get_adapter
 from neurolens.core.capture import capture
 from neurolens.core.rewrite import rewrite
 from tests.conftest import ATOL
@@ -13,7 +14,7 @@ def test_full_resid_swap_gives_clean_logits(lm):
     seq = clean["input_ids"].shape[1]
     site = (n // 2, "resid_post")
     ep = capture(model, clean["input_ids"], clean["attention_mask"])
-    gm = rewrite(ep, n, taps=[site], patches=[site])
+    gm = rewrite(ep, n, taps=[site], patches=[site], adapter=get_adapter(model))
 
     dummy = torch.zeros(1, seq, hidden)
     off = torch.zeros(1, seq, 1, dtype=torch.bool)

@@ -3,6 +3,7 @@ import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 import gc
 import os
+from neurolens.adapters import get_adapter
 
 MODELS = os.environ.get(
     "NEUROLENS_MODELS",
@@ -13,6 +14,20 @@ if os.environ.get("NEUROLENS_BIG_MODELS"):
 
 ATOL = 1e-4
 
+@pytest.fixture(autouse=True)
+def _skip_rms_only(request):
+    if request.node.get_closest_marker("rms_only") and "lm" in request.fixturenames:
+        if get_adapter(request.getfixturevalue("lm")[1]).norm != "rms":
+            pytest.skip("RMSNorm families only (LRP / J++ linear readout)")
+            
+@pytest.fixture(autouse=True)
+def _free_compile_caches():
+    yield
+    torch._dynamo.reset()
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+        
 @pytest.fixture(scope="session", params=MODELS, ids=lambda m: m.split("/")[-1])
 def lm(request):
     tok = AutoTokenizer.from_pretrained(request.param)

@@ -133,7 +133,8 @@ See [`examples/probe_to_vllm_hook.py`](examples/probe_to_vllm_hook.py).
 | Qwen3 (dense) | Qwen3-0.6B | ✅ supported, CI |
 | Llama 2 / 3.x and `llama`-type models | Llama-3.2-1B-Instruct, SmolLM2-1.7B | ✅ supported, CI |
 | Mistral | tiny random-weight model (structure and parity) | ✅ supported, CI |
-| GPT-2, Gemma | — | planned (v0.2) |
+| GPT-2 | gpt2 (124M) | ✅ supported, CI (LRP / J++ need RMSNorm: not available) |
+| Gemma | — | planned (v0.2) |
 
 **Hardware:** x86-64 and aarch64 (CPU) tested in CI. NVIDIA Jetson / CUDA on ARM is untested: if you have a board, run `python scripts/device_report.py` and paste the output in an issue.
 

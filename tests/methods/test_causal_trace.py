@@ -1,5 +1,6 @@
 import torch
 
+from neurolens.adapters import get_adapter
 from neurolens.core.runtime import Harness
 from neurolens.methods.causal_trace import causal_trace, subject_positions
 
@@ -19,7 +20,7 @@ def test_embed_site_is_embedding(lm):
     h = Harness(model, tok)
     _, acts = h.run(PROMPT, taps=[(0, "embed")])
     ids, _ = h._encode(PROMPT)
-    assert torch.allclose(acts[(0, "embed")], model.model.embed_tokens(ids), atol=1e-5)
+    assert torch.allclose(acts[(0, "embed")], get_adapter(model).module(model, "embed")(ids), atol=1e-5)
 
 
 def test_trace_restores_exactly_at_final_state(lm):

@@ -3,6 +3,7 @@ import json
 import pytest
 import torch
 
+from neurolens.adapters import get_adapter
 from neurolens.core.runtime import Harness
 from neurolens.export.vllm_hook import export_steering, mean_projection
 
@@ -56,7 +57,7 @@ def test_mia_layer_n_is_our_resid_post(lm, tmp_path):
             return (_mia_rows(out[0], cfg, {"dir": data["dir"].to(out[0].device)}),) + out[1:]
         return _mia_rows(out, cfg, {"dir": data["dir"].to(out.device)})
 
-    handle = model.model.layers[N].register_forward_hook(hook)
+    handle = get_adapter(model).module(model, "layers")[N].register_forward_hook(hook)
     try:
         ids, mask = h._encode(PROMPT)
         ref = model(input_ids=ids, attention_mask=mask).logits

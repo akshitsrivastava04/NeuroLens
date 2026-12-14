@@ -1,4 +1,5 @@
 import torch
+from neurolens.adapters import get_adapter
 from neurolens.core.runtime import Harness
 from neurolens.grad.attribution import attribution_patching, logit_diff
 
@@ -18,7 +19,7 @@ def test_site_grads_match_hf_autograd(lm):
     value, _, grads = h.run_with_grad(CLEAN, sites, metric)
 
     enc = tok(CLEAN, return_tensors="pt")
-    embeds = model.model.embed_tokens(enc["input_ids"]).detach().requires_grad_(True)
+    embeds = get_adapter(model).module(model, "embed")(enc["input_ids"]).detach().requires_grad_(True)
     out = model(inputs_embeds=embeds, attention_mask=enc["attention_mask"], use_cache=False, output_hidden_states=True)
     ref_value = out.logits[0, -1, target]
     refs = torch.autograd.grad(ref_value, [out.hidden_states[i+1] for i, _ in sites])

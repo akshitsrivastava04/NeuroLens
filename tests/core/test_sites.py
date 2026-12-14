@@ -1,5 +1,6 @@
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
+from neurolens.adapters import get_adapter
 from neurolens.core.capture import capture
 from neurolens.core.sites import find_sites
 
@@ -8,7 +9,7 @@ def test_find_sites_shapes(lm):
     enc = tok("The capital of India is", return_tensors="pt")
     ep = capture(model, enc["input_ids"], enc["attention_mask"])
     cfg = model.config
-    sites = find_sites(ep.graph, cfg.num_hidden_layers)
+    sites = find_sites(ep.graph, cfg.num_hidden_layers, get_adapter(model))
     expected = (1, enc["input_ids"].shape[1], cfg.hidden_size)
     T, H = enc["input_ids"].shape[1], cfg.num_attention_heads
     head_dim = getattr(cfg, "head_dim", None) or cfg.hidden_size // H

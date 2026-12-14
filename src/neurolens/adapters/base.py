@@ -7,13 +7,17 @@ from operator import attrgetter
 class Adapter: 
     layers: str = "model.layers"
     attn: str = "self_attn"
-    attn_o = "o_proj"
+    attn_o: str = "o_proj"
     mlp: str = "mlp"
     attn_norm: str = "input_layernorm"  
     mlp_norm: str = "post_attention_layernorm"
     embed: str = "model.embed_tokens"
     final_norm: str = "model.norm"
     unembed: str = "lm_head"
+    norm: str = "rms"
+    norm_offset: float = 0.0
+    o_proj_transposed: bool = False
+    pos_embed: str | None = None
 
     def module(self, model, part): 
         """The HF submodule for a part name, e.g. adapter.module(model, 'embed')."""
@@ -27,7 +31,14 @@ class Adapter:
 
 LLAMA_LIKE = Adapter()
 
-_REGISTRY = {"llama": LLAMA_LIKE, "qwen2": LLAMA_LIKE, "qwen3": LLAMA_LIKE,  "mistral": LLAMA_LIKE}             
+GPT2 = Adapter(
+    layers="transformer.h", attn="attn", attn_o="c_proj", mlp="mlp",
+    attn_norm="ln_1", mlp_norm="ln_2", embed="transformer.wte",
+    final_norm="transformer.ln_f", unembed="lm_head",
+    norm="layernorm", o_proj_transposed=True, pos_embed="transformer.wpe",
+)
+
+_REGISTRY = {"llama": LLAMA_LIKE, "qwen2": LLAMA_LIKE, "qwen3": LLAMA_LIKE,  "mistral": LLAMA_LIKE, "gpt2": GPT2}             
 def register_adapter(model_type, adapter):
     """Add support for a model family: register_adapter('mistral', LLAMA_LIKE)."""
     _REGISTRY[model_type] = adapter

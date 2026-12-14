@@ -33,11 +33,11 @@ def test_eap_matches_finite_difference(lm):
     u, v = (0, "embed"), (h.n_layers // 2, "attn_in")
     _, clean = h.run(CLEAN, taps=[u])
     _, corrupt = h.run(CORRUPT, taps=[u])
-    eps = 1e-3
-    delta = eps * (corrupt[u] - clean[u])
-    base = float(metric(h.run(CLEAN)[0]))
-    bumped = float(metric(h.run(CLEAN, adds={v: (delta[0], None)})[0]))
-    fd = (bumped - base) / eps
+    eps = 1e-1
+    delta = corrupt[u] - clean[u]
+    up = float(metric(h.run(CLEAN, adds={v: (eps * delta[0], None)})[0]))
+    down = float(metric(h.run(CLEAN, adds={v: (-eps * delta[0], None)})[0]))
+    fd = (up - down) / (2 * eps)
     est = scores[S.index(u), R.index(v)].item()
     assert abs(fd - est) < 1e-2 * max(1.0, abs(est)), (fd, est)
 

@@ -1,12 +1,15 @@
-import torch 
+import torch
 
-from neurolens.core.runtime import Harness 
+from neurolens.adapters import get_adapter
+from neurolens.core.runtime import Harness
 from neurolens.methods.dla import (COMPONENTS, direct_logit_attribution, logit_diff_attribution, top_components,)
 
-PROMPT = "THe Eiffel Tower is in the city of"
+PROMPT = "The Eiffel Tower is in the city of"
+
 
 def _tokens(tok):
-    return [tok.encode(w, add_special_tokens=False)[0] for w in ("Paris", "London")]
+    return [tok.encode(w, add_special_tokens=False)[0] for w in (" Paris", " London")]
+
 
 def test_components_sum_to_residual(lm):
     tok, model = lm
@@ -15,7 +18,10 @@ def test_components_sum_to_residual(lm):
     comps = [(l, s) for l in range(L) for s in COMPONENTS]
     _, acts = h.run(PROMPT, taps=comps + [(L - 1, "resid_post")])
     ids, _ = h._encode(PROMPT)
-    total = model.model.embed_tokens(ids) + sum(acts[k] for k in comps)
+    a = get_adapter(model)
+    total = a.module(model, "embed")(ids) + sum(acts[k] for k in comps)
+    if a.pos_embed:
+        total = total + a.module(model, "pos_embed")(torch.arange(ids.shape[1], device=ids.device))
     ref = acts[(L - 1, "resid_post")]
     assert (total - ref).abs().max() < 1e-3 * ref.abs().max()
 
@@ -25,18 +31,24 @@ def test_dla_sums_to_logits(lm):
     h = Harness(model, tok)
     tokens = _tokens(tok)
     contrib = direct_logit_attribution(h, PROMPT, tokens)
-    assert len(contrib) == 1 + 2 * h.n_layers
+    a = h.adapter
+    extra = bool(a.pos_embed) + (getattr(a.module(model, "final_norm"), "bias", None) is not None)
+    assert len(contrib) == 1 + 2 * h.n_layers + extra
     total = sum(contrib.values())
     ids, mask = h._encode(PROMPT)
-    ref = model(input_ids=ids, attention_mask=mask).logits[0, -1, tokens]
-    assert torch.allclose(total, ref, atol=1e-3)
+    ref = model(input_ids=ids, attention_mask=mask).logits[0, -1, tokens].float()
+    assert torch.allclose(total, ref, atol=1e-3 * ref.abs().max().clamp(min=1).item())
 
 
 def test_logit_diff_and_ranking(lm):
-    tok, model = lm 
+    tok, model = lm
     h = Harness(model, tok)
-    attr = logit_diff_attribution(direct_logit_attribution(h, PROMPT,  _tokens(tok)))
-    assert sum(attr.values()) > 0
+    tokens = _tokens(tok)
+    attr = logit_diff_attribution(direct_logit_attribution(h, PROMPT, tokens))
+    ids, mask = h._encode(PROMPT)
+    lg = model(input_ids=ids, attention_mask=mask).logits[0, -1]
+    ref = (lg[tokens[0]] - lg[tokens[1]]).item()
+    assert abs(sum(attr.values()) - ref) < 1e-3 * max(1.0, abs(ref))
     top = top_components(attr, k=5)
     assert len(top) == 5
     assert abs(top[0][1]) >= abs(top[-1][1])

@@ -15,9 +15,9 @@ PROMPT = "The Eiffel Tower is in the city of"
 def test_adapter_finds_modules(lm):
     tok, model = lm
     a = get_adapter(model)
-    assert a.module(model, "embed") is model.model.embed_tokens
-    assert a.module(model, "final_norm") is model.model.norm
-    assert a.module(model, "unembed") is model.lm_head
+    assert a.module(model, "embed") is model.get_input_embeddings()
+    assert a.module(model, "unembed") is model.get_output_embeddings()
+    assert len(a.module(model, "layers")) == model.config.num_hidden_layers
 
 
 def test_unknown_family_fails_clearly():
@@ -50,7 +50,7 @@ def test_two_names_one_node_refused(lm):
 
 def test_supported_families_lists_registry(monkeypatch):
     monkeypatch.setattr(base, "_REGISTRY", dict(base._REGISTRY))
-    assert supported_families() == sorted(["llama", "mistral", "qwen2", "qwen3"])
+    assert supported_families() == sorted(["gpt2", "llama", "mistral", "qwen2", "qwen3"])
     register_adapter("toy", LLAMA_LIKE)
     assert "toy" in supported_families()
 

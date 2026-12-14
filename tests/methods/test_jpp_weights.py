@@ -1,10 +1,14 @@
 import torch
+import pytest 
+from neurolens.adapters import get_adapter
 from neurolens.core.runtime import Harness
 from neurolens.methods.jpp_weights import (
     PairTable, ReadoutItem, combine_logits, expert_logits, fit_expert_weights,
     hit_margins, macro_mean, starting_points, transports,
 )
 from neurolens.methods.lenses import logit_lens
+
+pytestmark = pytest.mark.rms_only
 
 def test_linear_trick_matches_real_readout(lm):
     tok, model = lm
@@ -19,7 +23,7 @@ def test_linear_trick_matches_real_readout(lm):
 
     combined = combine_logits(expert_logits(h, T), w)             
     x = torch.einsum("e,peh->ph", w, T)
-    norm = model.model.norm
+    norm = get_adapter(model).module(model, "final_norm")
     rms_eps = (x.pow(2).mean(-1, keepdim=True) + norm.variance_epsilon).sqrt()
     real = model.lm_head(norm(x))                                
     err = (combined - real * rms_eps).abs().max()

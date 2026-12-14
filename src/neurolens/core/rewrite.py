@@ -34,6 +34,10 @@ def rewrite(ep, n_layers, taps=(), patches=(), adds=(), projects=(), lrp=None, a
         if len(unique) != len(given):
             raise ValueError(f"two {kind} name the same graph node, e.g. (l, 'resid_pre') "
                              f"and (l-1, 'resid_post'); use one name per site")
+    
+    if lrp is not None and adapter is not None and adapter.norm != "rms":
+        raise NotImplementedError(
+            f"LRP rules are implemented for RMSNorm families only (this model uses {adapter.norm})")
     lrp_nodes = find_lrp_nodes(src.graph, adapter) if lrp is not None else None
     last_ph = [n for n in src.graph.nodes if n.op == "placeholder"][-1]
 
@@ -100,6 +104,6 @@ def rewrite(ep, n_layers, taps=(), patches=(), adds=(), projects=(), lrp=None, a
     return gm
 
 
-def add_taps(ep, n_layers, wanted):
+def add_taps(ep, n_layers, wanted, adapter=None):
     """Taps only (kept so existing tests keep working)."""
-    return rewrite(ep, n_layers, taps=wanted)
+    return rewrite(ep, n_layers, taps=wanted, adapter=adapter)
