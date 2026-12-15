@@ -10,7 +10,7 @@ PROMPTS = ["The capital of India is the city of New Delhi",
            "Water boils at one hundred degrees Celsius at sea level"]
 SKIP = 2  
 
-pytestmark = pytest.mark.rms_only
+pytestmark = pytest.mark.needs_lrp
 
 def test_kept_positions():
     assert kept_positions(20, 16).tolist() == [16, 17, 18]

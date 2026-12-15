@@ -14,6 +14,14 @@ def _o_weight(h, proj, H, D):
     W = proj.weight.t() if h.adapter.o_proj_transposed else proj.weight
     return W.reshape(W.shape[0], H, D)
 
+def _post_norm_scale(h, layer, r):
+    """Gemma post-norm with its rms frozen at the real attention output r: attn_out = scale * r."""
+    a = h.adapter
+    norm = attrgetter(f"{a.layers}.{layer}.{a.attn_post_norm}")(h.model)
+    eps = getattr(norm, "variance_epsilon", getattr(norm, "eps", 1e-6))
+    r = r.float()
+    return (norm.weight.float() + a.norm_offset) * torch.rsqrt(r.pow(2).mean(-1, keepdim=True) + eps)
+
 def _logit_dir(h, prompt_acts, target, baseline, pos):
     a = h.adapter
     x = prompt_acts[(h.n_layers - 1, "resid_post")][0, pos]
@@ -63,6 +71,10 @@ def head_out(h, prompt, layers=None):
         W = _o_weight(h, proj, H, D)    
         outs[l] = torch.einsum("htd,ehd->hte", z, W)
         biases[l] = proj.bias if proj.bias is not None else torch.zeros_like(W[:, 0, 0])
+
+        if h.adapter.attn_post_norm: 
+            s = _post_norm_scale(h, l, outs[l].sum(0) + biases[l])
+            outs[l], biases[l] = outs[l] * s, biases[l] * s 
     return outs, biases
 
 @torch.no_grad()
@@ -82,7 +94,11 @@ def head_dla(h, prompt, target, baseline=None, layers=None, pos=-1):
         proj = _o_proj(h, l)
         H, D = z.shape 
         W = _o_weight(h, proj, H, D).float()
-        out[l] = torch.einsum("hd, ehd->he", z, W) @ d
+        per_head = torch.einsum("hd,ehd->he", z, W)           
+        if h.adapter.attn_post_norm:
+            b = proj.bias.float() if proj.bias is not None else 0
+            per_head = per_head * _post_norm_scale(h, l, per_head.sum(0) + b)
+        out[l] = per_head @ d
     return out
 
 def head_atp(h, clean, corrupt, metric, layers=None):

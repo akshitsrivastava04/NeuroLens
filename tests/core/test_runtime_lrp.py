@@ -6,7 +6,7 @@ from neurolens.adapters import get_adapter
 
 PROMPT = "The Eiffel Tower is in the city of"
 
-pytestmark = pytest.mark.rms_only
+pytestmark = pytest.mark.needs_lrp
 
 def test_run_passes_lrp_and_keeps_forward(lm):
     tok, model = lm
