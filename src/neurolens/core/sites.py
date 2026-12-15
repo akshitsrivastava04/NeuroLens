@@ -44,8 +44,8 @@ def find_sites(graph, n_layers, adapter=None):
     sites[(0, "embed")] = embed
     for i in range(n_layers):
         L = f"{base}.{i}"
-        (attn_out,) = module_outputs(graph, f"{L}.{a.attn}")
-        (mlp_out,) = module_outputs(graph, f"{L}.{a.mlp}")
+        (attn_out,) = module_outputs(graph, f"{L}.{a.attn_post_norm or a.attn}")
+        (mlp_out,) = module_outputs(graph, f"{L}.{a.mlp_post_norm or a.mlp}")
         attn = [n for n in graph.nodes if n.op == "call_function" and "scaled_dot_product_attention" in str(n.target) and _inside(n, f"{L}.{a.attn}")]
         if len(attn) == 1:                                  
             (sdpa,) = attn

@@ -9,13 +9,8 @@ from neurolens.core.runtime import Harness
 from neurolens.adapters import get_adapter
 
 PROMPT = "The capital of India is"
-pytestmark = pytest.mark.rms_only
+pytestmark = pytest.mark.needs_lrp
 
-@pytest.fixture(autouse=True)
-def _rms_only(request):
-    if "lm" in request.fixturenames:
-        if get_adapter(request.getfixturevalue("lm")[1]).norm != "rms":
-            pytest.skip("LRP rules are implemented for RMSNorm families only")
 
 def _patch_reference(model, rules):
     """Reference LRP by swapping module forwards (jpp_lens style). Test-only."""

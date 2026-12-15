@@ -15,9 +15,9 @@ if os.environ.get("NEUROLENS_BIG_MODELS"):
 ATOL = 1e-4
 
 @pytest.fixture(autouse=True)
-def _skip_rms_only(request):
-    if request.node.get_closest_marker("rms_only") and "lm" in request.fixturenames:
-        if get_adapter(request.getfixturevalue("lm")[1]).norm != "rms":
+def _skip_needs_lrp(request):
+    if request.node.get_closest_marker("needs_lrp") and "lm" in request.fixturenames:
+        if not get_adapter(request.getfixturevalue("lm")[1]).lrp_supported:
             pytest.skip("RMSNorm families only (LRP / J++ linear readout)")
             
 @pytest.fixture(autouse=True)
@@ -31,6 +31,8 @@ def _free_compile_caches():
 @pytest.fixture(scope="session", params=MODELS, ids=lambda m: m.split("/")[-1])
 def lm(request):
     tok = AutoTokenizer.from_pretrained(request.param)
+    assert len(tok("The capital of India is")["input_ids"]) > 2, \
+    f"{request.param}: tokenizer looks broken (sentence became <=2 tokens); download its files once with HF_HUB_OFFLINE=0"
     model = AutoModelForCausalLM.from_pretrained(request.param, dtype=torch.float32).eval()
     yield tok, model
     del model
