@@ -24,12 +24,13 @@ def test_pattern_matches_hf_eager_attention(lm):
     l = h.n_layers // 2
     ours = attention_pattern(h, PROMPT, [l])[l]
     ids, mask = h._encode(PROMPT)
+    orig = model.config._attn_implementation
     model.set_attn_implementation("eager")
     try:
         ref = model(input_ids=ids, attention_mask=mask, output_attentions=True,
                     use_cache=False).attentions[l][0]
     finally:
-        model.set_attn_implementation("sdpa")
+        model.set_attn_implementation(orig)
     assert torch.allclose(ours, ref, atol=1e-4)
 
 

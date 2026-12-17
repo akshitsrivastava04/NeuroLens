@@ -3,7 +3,7 @@
 import torch 
 from neurolens.utils.progress import Progress, print_progress
 import time
-from neurolens.methods.lenses import _norm_and_unembed
+from neurolens.methods.lenses import _norm_and_unembed, readout
 from safetensors.torch import load_file, save_file
 
 def _row_grads(out, inputs, chunk, target=None):
@@ -85,7 +85,7 @@ def jlens_decode(h, J, prompt, position=-1):
     taps = [(l, "resid_post") for l in J]
     _, acts = h.run(prompt, taps=taps)
     norm, unembed = _norm_and_unembed(h.model)
-    return {l: unembed(norm(acts[(l, "resid_post")][:, position] @ J[l].T)) for l in J}
+    return {l: readout(h.model, acts[(l, "resid_post")][:, position] @ J[l].T) for l in J}
 
 @torch.no_grad()
 def jlens_vector(h, J_l, token_id): 

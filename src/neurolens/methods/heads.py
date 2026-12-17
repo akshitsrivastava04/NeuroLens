@@ -31,17 +31,25 @@ def _logit_dir(h, prompt_acts, target, baseline, pos):
     s = scale * (W_U[target] - (W_U[baseline] if baseline is not None else 0))
     return s - s.mean() if center else s
 
-def _pattern(q, k):
-    """Causal softmax(q kᵀ / √d) over the last two dims; q, k: (..., T, D)."""
+def _attn_params(h, D):
+    """Score scale and soft-cap as the model applies them."""
+    cfg = h.model.config
+    scale = getattr(cfg, "query_pre_attn_scalar", None) or D
+    return scale ** -0.5, getattr(cfg, "attn_logit_softcapping", None)
+
+
+def _pattern(q, k, scale=None, softcap=None):
+    """Causal softmax over scores q kᵀ · scale, with optional soft-cap; q, k: (..., T, D)."""
     T, D = q.shape[-2], q.shape[-1]
-    scores = q @ k.transpose(-1, -2) / D ** 0.5
+    scores = q @ k.transpose(-1, -2) * (D ** -0.5 if scale is None else scale)
+    if softcap:
+        scores = softcap * torch.tanh(scores / softcap)
     future = torch.ones(T, T, dtype=torch.bool, device=q.device).triu(1)
     return scores.masked_fill(future, float("-inf")).softmax(-1)
 
 @torch.no_grad()
 def attention_pattern(h, prompt, layers=None):
-    """{layer: (heads, T, T)} attention weights from tapped q, k (causal, default scale).
-
+    """{layer: (heads, T, T)} attention weights from tapped q, k (causal; the model's own score scale and soft-cap).
     Matches the fused kernel for full causal attention; sliding-window models differ only
     beyond their window length."""
 
@@ -51,8 +59,8 @@ def attention_pattern(h, prompt, layers=None):
     out = {}
     for l in layers: 
         q, k = acts[(l, "attn_q")][0].float(), acts[(l, "attn_k")][0].float()
-        T, D = q.shape[1], q.shape[2]
-        out[l] = _pattern(q, k)
+        scale, cap = _attn_params(h, q.shape[-1])
+        out[l] = _pattern(q, k, scale, cap)
     return out 
 
 @torch.no_grad()
@@ -121,7 +129,7 @@ def head_atp_qk(h, clean, corrupt, metric, layers=None):
     """AtP* QK fix: {(layer, "q"|"k"): (heads,)} estimated effect of patching each head's
     queries or keys clean -> corrupt. Attention recomputed exactly; downstream linearised."""
 
-    layers = list(range(h.n_layers) if layers is None else list(layers))
+    layers = list(range(h.n_layers)) if layers is None else list(layers)
     qk = [(l, s) for l in layers for s in ("attn_q", "attn_k")]
     with torch.no_grad():
         _, noise = h.run(corrupt, taps=qk)
@@ -135,10 +143,10 @@ def head_atp_qk(h, clean, corrupt, metric, layers=None):
         q, k, v = (c[(l, s)][0].float() for s in ("attn_q", "attn_k", "attn_v"))
         qn, kn = noise[(l, "attn_q")][0].float(), noise[(l, "attn_k")][0].float()
         gA = grads[(l, "attn_z")][0].float() @ v.transpose(-1, -2)
-
-        A = _pattern(q, k)
-        out[(l, "q")] = ((_pattern(qn, k) - A) * gA).sum((1,2))
-        out[(l, "k")] = ((_pattern(q, kn) - A) * gA).sum((1,2))
+        scale, cap = _attn_params(h, q.shape[-1])
+        A = _pattern(q, k, scale, cap)
+        out[(l, "q")] = ((_pattern(qn, k, scale, cap) - A) * gA).sum((1, 2))
+        out[(l, "k")] = ((_pattern(q, kn, scale, cap) - A) * gA).sum((1, 2))
     return out
 
 def head_atp_graddrop(h, clean, corrupt, metric, layers=None, per_layer=False):

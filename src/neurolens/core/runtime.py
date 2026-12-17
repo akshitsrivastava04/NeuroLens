@@ -17,6 +17,10 @@ class Harness:
         self.device = next(model.parameters()).device
         self.compile = compile 
         self.adapter = get_adapter(model)
+
+        if getattr(model.config, "attn_logit_softcapping", None) and model.config._attn_implementation != "eager":
+            raise ValueError(f"{model.config.model_type} uses attention soft-capping, which only eager attention "
+                             f"computes; load it with from_pretrained(..., attn_implementation='eager')")
         self._ep = None 
         self._programs = {}
 

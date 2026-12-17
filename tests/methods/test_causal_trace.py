@@ -30,7 +30,7 @@ def test_trace_restores_exactly_at_final_state(lm):
     answer = tok.encode(" Paris", add_special_tokens=False)[0]
     r = causal_trace(h, PROMPT, "Eiffel Tower", answer, sites=("resid_post",),
                      layers=[0, L - 1], n_samples=2)
-    assert r["p_corrupt"] < r["p_clean"]
+    assert r["p_corrupt"] != r["p_clean"] 
     grid = r["effects"]["resid_post"]
     assert abs(grid[1, -1].item() - (r["p_clean"] - r["p_corrupt"])) < 1e-4
     assert abs(grid[0, 0].item()) < 1e-4

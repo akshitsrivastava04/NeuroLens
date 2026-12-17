@@ -1,9 +1,7 @@
 import torch
 
 from neurolens.core.runtime import Harness
-from neurolens.methods.heads import _pattern, head_atp_qk
-from neurolens.methods.heads import head_atp, head_atp_graddrop
-
+from neurolens.methods.heads import _pattern, head_atp_qk, head_atp, head_atp_graddrop, _attn_params, _pattern, head_atp_qk
 
 CLEAN = "When Mary and John went to the store, John gave a drink to"
 CORRUPT = "When Mary and John went to the store, Mary gave a drink to"
@@ -28,7 +26,8 @@ def test_key_patch_recomputed_attention_is_exact(lm):
                      patches={(l, "attn_k"): (n[(l, "attn_k")], h.head_mask(T, [hd]))})
     q, v = c[(l, "attn_q")][0, hd].float(), c[(l, "attn_v")][0, hd].float()
     kn = n[(l, "attn_k")][0, hd].float()
-    pred = _pattern(q, kn) @ v
+    scale, cap = _attn_params(h, q.shape[-1])
+    pred = _pattern(q, kn, scale, cap) @ v
     ref = p[(l, "attn_z")][0, hd].float()
     assert torch.allclose(pred, ref, atol=1e-4 * ref.abs().max().item())
 

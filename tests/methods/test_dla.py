@@ -1,3 +1,4 @@
+from tests.conftest import uncap
 import torch
 
 from neurolens.adapters import get_adapter
@@ -36,7 +37,7 @@ def test_dla_sums_to_logits(lm):
     assert len(contrib) == 1 + 2 * h.n_layers + extra
     total = sum(contrib.values())
     ids, mask = h._encode(PROMPT)
-    ref = model(input_ids=ids, attention_mask=mask).logits[0, -1, tokens].float()
+    ref = uncap(model, model(input_ids=ids, attention_mask=mask).logits)[0, -1, tokens].float()
     assert torch.allclose(total, ref, atol=1e-3 * ref.abs().max().clamp(min=1).item())
 
 
@@ -46,7 +47,7 @@ def test_logit_diff_and_ranking(lm):
     tokens = _tokens(tok)
     attr = logit_diff_attribution(direct_logit_attribution(h, PROMPT, tokens))
     ids, mask = h._encode(PROMPT)
-    lg = model(input_ids=ids, attention_mask=mask).logits[0, -1]
+    lg = uncap(model, model(input_ids=ids, attention_mask=mask).logits)[0, -1]
     ref = (lg[tokens[0]] - lg[tokens[1]]).item()
     assert abs(sum(attr.values()) - ref) < 1e-3 * max(1.0, abs(ref))
     top = top_components(attr, k=5)

@@ -51,6 +51,15 @@ def find_sites(graph, n_layers, adapter=None):
             (sdpa,) = attn
             sites[(i, "attn_q")], sites[(i, "attn_k")], sites[(i, "attn_v")] = sdpa.args[:3]
             sites[(i, "attn_z")] = sdpa
+        else:
+            mm = [n for n in graph.nodes if n.op == "call_function" and n.target == torch.ops.aten.matmul.default and _inside(n, f"{L}.{a.attn}")]
+            if len(mm) == 2: 
+                scores, z = mm 
+                kt = scores.args[1]
+                assert kt.target == torch.ops.aten.transpose.int, "eager attention: expected q @ k.transpose(-2, -1)"
+                sites[(i, "attn_q")], sites[(i, "attn_k")] = scores.args[0], kt.args[0]
+                sites[(i, "attn_v")], sites[(i, "attn_z")] = z.args[1], z
+
         (resid_post,) = module_outputs(graph, L)
         (resid_mid,) = [u for u in attn_out.users if u.target == torch.ops.aten.add.Tensor]
         sites[(i, "resid_pre")] = embed if i == 0 else sites[(i - 1, "resid_post")]

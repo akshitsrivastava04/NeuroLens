@@ -50,7 +50,7 @@ def test_two_names_one_node_refused(lm):
 
 def test_supported_families_lists_registry(monkeypatch):
     monkeypatch.setattr(base, "_REGISTRY", dict(base._REGISTRY))
-    assert supported_families() == sorted(["gpt2", "llama", "mistral", "qwen2", "qwen3", "gemma3_text"])
+    assert supported_families() == sorted(["gpt2", "llama", "mistral", "qwen2", "qwen3", "gemma3_text", "gemma2"])
     register_adapter("toy", LLAMA_LIKE)
     assert "toy" in supported_families()
 
