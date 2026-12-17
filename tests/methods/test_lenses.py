@@ -1,3 +1,4 @@
+from tests.conftest import softcap
 import torch
 from neurolens.adapters import get_adapter
 from neurolens.core.runtime import Harness 
@@ -22,6 +23,6 @@ def test_lens_matches_manual_hf(lm):
     with torch.no_grad():
         hs = model(**enc, use_cache=False, output_hidden_states=True).hidden_states
         for i in range(h.n_layers - 1):
-            ref = model.lm_head(get_adapter(model).module(model, "final_norm")(hs[i+1][:, -1]))
+            ref = softcap(model, model.lm_head(get_adapter(model).module(model, "final_norm")(hs[i+1][:, -1])))
             assert (per_layer[i] - ref).abs().max() < ATOL, i 
             

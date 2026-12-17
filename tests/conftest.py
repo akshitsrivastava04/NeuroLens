@@ -1,6 +1,6 @@
 import pytest 
 import torch 
-from transformers import AutoModelForCausalLM, AutoTokenizer
+from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer
 import gc
 import os
 from neurolens.adapters import get_adapter
@@ -33,7 +33,9 @@ def lm(request):
     tok = AutoTokenizer.from_pretrained(request.param)
     assert len(tok("The capital of India is")["input_ids"]) > 2, \
     f"{request.param}: tokenizer looks broken (sentence became <=2 tokens); download its files once with HF_HUB_OFFLINE=0"
-    model = AutoModelForCausalLM.from_pretrained(request.param, dtype=torch.float32).eval()
+    cfg = AutoConfig.from_pretrained(request.param)
+    kw = {"attn_implementation": "eager"} if getattr(cfg, "attn_logit_softcapping", None) else {}
+    model = AutoModelForCausalLM.from_pretrained(request.param, dtype=torch.float32, **kw).eval()
     yield tok, model
     del model
     torch._dynamo.reset()  
@@ -44,3 +46,14 @@ def pytest_collection_modifyitems(items):
     for item in items:
         if "lm" in getattr(item, "fixturenames", ()):
             item.add_marker(pytest.mark.slow)
+
+def uncap(model, logits):
+    """Undo the final-logit soft-cap (Gemma 2), for comparing with linear decompositions (DLA)."""
+    cap = getattr(model.config, "final_logit_softcapping", None)
+    return cap * torch.atanh(logits / cap) if cap else logits
+
+
+def softcap(model, logits):
+    """Apply the final-logit soft-cap the way the model does (for lens references)."""
+    cap = getattr(model.config, "final_logit_softcapping", None)
+    return cap * torch.tanh(logits / cap) if cap else logits

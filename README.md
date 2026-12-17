@@ -135,7 +135,7 @@ See [`examples/probe_to_vllm_hook.py`](examples/probe_to_vllm_hook.py).
 | Mistral | tiny random-weight model (structure and parity) | ✅ supported, CI |
 | GPT-2 | gpt2 (124M) | ✅ supported, CI (LRP / J++ need RMSNorm: not available) |
 | Gemma 3 (text) | gemma-3-270m | ✅ supported (LRP / J++ not available) |
-| Gemma 2 | — | planned (v0.2) |
+| Gemma 2 | gemma-2-2b | ✅ supported, load with `attn_implementation="eager"` (LRP / J++ not available) |
 
 **Hardware:** x86-64 and aarch64 (CPU) tested in CI. NVIDIA Jetson / CUDA on ARM is untested: if you have a board, run `python scripts/device_report.py` and paste the output in an issue.
 

@@ -8,6 +8,13 @@ def _norm_and_unembed(model):
     a = get_adapter(model)
     return a.module(model, "final_norm"), a.module(model, "unembed")
 
+def readout(model, x):
+    """The model's own decoding of a residual: final norm, unembedding, final-logit soft-cap."""
+    norm, unembed = _norm_and_unembed(model)
+    lg = unembed(norm(x))
+    cap = getattr(model.config, "final_logit_softcapping", None)
+    return cap * torch.tanh(lg / cap) if cap else lg
+
 
 @torch.no_grad()
 def logit_lens(harness, prompt, layers=None, position=-1):
@@ -18,7 +25,13 @@ def logit_lens(harness, prompt, layers=None, position=-1):
     final_logits, acts = harness.run(prompt, taps=taps)
 
     norm, unembed = _norm_and_unembed(harness.model)
-    per_layer = {i: unembed(norm(acts[(i, "resid_post")][:, position])) for i in layers}
+    cap = getattr(harness.model.config, "final_logit_softcapping", None)
+
+    def read(x):
+        lg = unembed(norm(x))
+        return cap * torch.tanh(lg / cap) if cap else lg
+
+    per_layer = {i: read(acts[(i, "resid_post")][:, position]) for i in layers}
     return final_logits, per_layer
 
 def top_tokens(tokenizer, logits, k=3, filter_readout=False):

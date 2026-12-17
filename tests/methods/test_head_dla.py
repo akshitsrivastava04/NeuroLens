@@ -1,3 +1,4 @@
+from tests.conftest import uncap
 import torch
 
 from neurolens.core.runtime import Harness
@@ -49,6 +50,6 @@ def test_components_sum_to_hf_logit_diff(lm):
         total = total + (W_U[t] - W_U[b]) @ norm.bias.float()
 
     ids, mask = h._encode(PROMPT)
-    logits = model(input_ids=ids, attention_mask=mask, use_cache=False).logits[0, -1].float()
+    logits = uncap(model, model(input_ids=ids, attention_mask=mask, use_cache=False).logits)[0, -1].float()
     ref = logits[t] - logits[b]
     assert torch.allclose(total, ref, atol=1e-2 * ref.abs().clamp(min=1).item())
