@@ -30,9 +30,10 @@ def test_last_position_patch_respects_casuality(lm):
     assert (patched_logits[:, -1] - corrupt_logits[:, -1]).abs().max() > 1e-2
 
 def test_program_cache_reuses_graphs(lm):
-    tok, model = lm 
+    tok, model = lm
     h = Harness(model, tok)
     site = (1, "resid_post")
+    n = len(h._programs)
     for prompt in ["a b c", "The cat sat on the couch", "hello"]:
         h.run(prompt, taps=[site])
-    assert len(h._programs) == 1
+    assert len(h._programs) == n + 1

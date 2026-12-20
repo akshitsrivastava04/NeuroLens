@@ -9,14 +9,6 @@ from neurolens.methods.lenses import _norm_and_unembed
 
 COMPONENTS = ("attn_out", "mlp_out")
 
-def frozen_norm_scale(h, norm, resid):
-    """Finlal norm with its statistics frozen at `resid` : c -> scale * P(c), where P centres c if `center` (LayerNorm) and is the identity otherwise (RMSNorm). Returns (scale, center)."""
-    a, x = h.adapter, resid.float()
-    w = norm.weight.float() + a.norm_offset
-    if a.norm == "layernorm":
-        return w * torch.rsqrt(x.var(-1, unbiased=False) + norm.eps), True
-    eps = getattr(norm, "variance_epsilon", getattr(norm, "eps", 1e-6))
-    return w * torch.rsqrt(x.pow(2).mean(-1) + eps), False
 
 @torch.no_grad()
 def direct_logit_attribution(h, prompt, tokens, position=-1):
@@ -29,7 +21,7 @@ def direct_logit_attribution(h, prompt, tokens, position=-1):
 
     norm, unembed = _norm_and_unembed(h.model)
     assert unembed.bias is None, "DLA assumes an unembedding without bias"
-    scale, center = frozen_norm_scale(h, norm, acts[(L - 1, "resid_post")][0, position])
+    scale, center = h.adapter.frozen_norm(norm,  acts[(L - 1, "resid_post")][0, position])
     Wu = unembed.weight[tokens].float()
 
     def score(x):
@@ -39,10 +31,9 @@ def direct_logit_attribution(h, prompt, tokens, position=-1):
     a = h.adapter
     out = {"embed": score(a.module(h.model, "embed")(ids)[0, position])}
     
-    if a.pos_embed:
-        pos = torch.arange(ids.shape[1], device=ids.device)
-        out["pos_embed"] = score(a.module(h.model, "pos_embed")(pos)[position])
-
+    for name, v in a.stream_inputs(h.model, ids).items():
+        out[name] = score(v[0, position])
+    
     for k in comps:
         out[k] = score(acts[k][0, position])
 

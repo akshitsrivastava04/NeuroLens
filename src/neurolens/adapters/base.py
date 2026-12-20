@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass 
 from operator import attrgetter
+import torch 
 
 @dataclass(frozen=True)
 class Adapter: 
@@ -25,6 +26,44 @@ class Adapter:
     def lrp_supported(self):
         """LRP / J++ rules exist for Llama-like layout: pre-norm RMS norm, no post-norms"""
         return self.norm == "rms" and self.attn_post_norm is None 
+
+    @property
+    def attn_writer(self):
+        """Module whose output the attention block adds to the residual stream"""
+        return self.attn_post_norm or self.attn
+
+    @property
+    def mlp_writer(self):
+        """Module whose output the MLP block adds to the residual stream"""
+        return self.mlp_post_norm or self.mlp 
+
+    def frozen_norm(self, norm, x):
+        """Norm with statistics frozen at x: c-> scale * P(c). Returns (scale, center)"""
+        x = x.float()
+        w = norm.weight.float() + self.norm_offset
+        if self.norm == "layernorm":
+            return w * torch.rsqrt(x.var(-1, unbiased=False, keepdim=True) + norm.eps), True
+        eps = getattr(norm, "variance_epsilon", getattr(norm, "eps", 1e-6))
+        return w * torch.rsqrt(x.pow(2).mean(-1, keepdim=True) + eps), False 
+
+    def head_weights(self, proj, H, D):
+        """output projection as (hidden, H, D), whatever is its storage layout"""
+        W = proj.weight.t() if self.o_proj_transposed else proj.weight 
+        return W.reshape(W.shape[0], H, D)
+
+    def post_norm_scale(self, model, layer, raw):
+        """Attention post-norm frozen at the raw attention output; 1.0 if the family has none."""
+        if self.attn_post_norm is None:
+            return 1.0
+        norm = attrgetter(f"{self.layers}.{layer}.{self.attn_post_norm}")(model)
+        return self.frozen_norm(norm, raw)[0]
+
+    def stream_inputs(self, model, ids):
+        """What enters the residual stream besides the token embedding: {name: (1, T, hidden)}."""
+        if self.pos_embed is None:
+            return {}
+        pos = torch.arange(ids.shape[1], device=ids.device)
+        return {"pos_embed": self.module(model, "pos_embed")(pos)[None]}
     
     def module(self, model, part): 
         """The HF submodule for a part name, e.g. adapter.module(model, 'embed')."""
