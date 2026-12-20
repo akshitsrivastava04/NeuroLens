@@ -21,8 +21,8 @@ def test_components_sum_to_residual(lm):
     ids, _ = h._encode(PROMPT)
     a = get_adapter(model)
     total = a.module(model, "embed")(ids) + sum(acts[k] for k in comps)
-    if a.pos_embed:
-        total = total + a.module(model, "pos_embed")(torch.arange(ids.shape[1], device=ids.device))
+    for v in a.stream_inputs(model, ids).values():
+        total = total + v
     ref = acts[(L - 1, "resid_post")]
     assert (total - ref).abs().max() < 1e-3 * ref.abs().max()
 
@@ -33,7 +33,9 @@ def test_dla_sums_to_logits(lm):
     tokens = _tokens(tok)
     contrib = direct_logit_attribution(h, PROMPT, tokens)
     a = h.adapter
-    extra = bool(a.pos_embed) + (getattr(a.module(model, "final_norm"), "bias", None) is not None)
+    ids, mask = h._encode(PROMPT)
+    norm_bias = getattr(a.module(model, "final_norm"), "bias", None) is not None
+    extra = len(a.stream_inputs(model, ids)) + norm_bias
     assert len(contrib) == 1 + 2 * h.n_layers + extra
     total = sum(contrib.values())
     ids, mask = h._encode(PROMPT)

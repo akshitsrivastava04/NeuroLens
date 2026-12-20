@@ -40,9 +40,9 @@ def test_components_sum_to_hf_logit_diff(lm):
     total = sum(acts[k][0, -1].float() @ d for k in taps[:-1])
     a = h.adapter
 
-    if a.pos_embed:
-        ids, _ = h._encode(PROMPT)
-        total = total + a.module(model, "pos_embed")(torch.arange(ids.shape[1]))[-1].float() @ d
+    ids, _ = h._encode(PROMPT)
+    for v in a.stream_inputs(model, ids).values():
+        total = total + v[0, -1].float() @ d
     
     norm = a.module(model, "final_norm")
     if getattr(norm, "bias", None) is not None:

@@ -2,31 +2,18 @@
 
 from operator import attrgetter
 import torch 
-from neurolens.methods.dla import frozen_norm_scale
 
 
 def _o_proj(h, layer): 
     a = h.adapter
     return attrgetter(f"{a.layers}.{layer}.{a.attn}.{a.attn_o}")(h.model)
 
-def _o_weight(h, proj, H, D):
-    """o_proj weight as (hidden, H, D), whatever the storage layout."""
-    W = proj.weight.t() if h.adapter.o_proj_transposed else proj.weight
-    return W.reshape(W.shape[0], H, D)
-
-def _post_norm_scale(h, layer, r):
-    """Gemma post-norm with its rms frozen at the real attention output r: attn_out = scale * r."""
-    a = h.adapter
-    norm = attrgetter(f"{a.layers}.{layer}.{a.attn_post_norm}")(h.model)
-    eps = getattr(norm, "variance_epsilon", getattr(norm, "eps", 1e-6))
-    r = r.float()
-    return (norm.weight.float() + a.norm_offset) * torch.rsqrt(r.pow(2).mean(-1, keepdim=True) + eps)
 
 def _logit_dir(h, prompt_acts, target, baseline, pos):
     a = h.adapter
     x = prompt_acts[(h.n_layers - 1, "resid_post")][0, pos]
     norm = attrgetter(a.final_norm)(h.model)
-    scale, center = frozen_norm_scale(h, norm, x)
+    scale, center = h.adapter.frozen_norm(norm, x)
     W_U = attrgetter(a.unembed)(h.model).weight.float()
     s = scale * (W_U[target] - (W_U[baseline] if baseline is not None else 0))
     return s - s.mean() if center else s
@@ -76,13 +63,12 @@ def head_out(h, prompt, layers=None):
         z = acts[(l, "attn_z")][0]                             
         proj = _o_proj(h, l)
         H, D = z.shape[0], z.shape[2]
-        W = _o_weight(h, proj, H, D)    
+        W = h.adapter.head_weights(proj, H, D)    
         outs[l] = torch.einsum("htd,ehd->hte", z, W)
         biases[l] = proj.bias if proj.bias is not None else torch.zeros_like(W[:, 0, 0])
 
-        if h.adapter.attn_post_norm: 
-            s = _post_norm_scale(h, l, outs[l].sum(0) + biases[l])
-            outs[l], biases[l] = outs[l] * s, biases[l] * s 
+        s = h.adapter.post_norm_scale(h.model, l, outs[l].sum(0) + biases[l])
+        outs[l], biases[l] = outs[l] * s, biases[l] * s 
     return outs, biases
 
 @torch.no_grad()
@@ -101,11 +87,10 @@ def head_dla(h, prompt, target, baseline=None, layers=None, pos=-1):
         z = acts[(l, "attn_z")][0,:, pos].float()
         proj = _o_proj(h, l)
         H, D = z.shape 
-        W = _o_weight(h, proj, H, D).float()
+        W = h.adapter.head_weights(proj, H, D).float()
         per_head = torch.einsum("hd,ehd->he", z, W)           
-        if h.adapter.attn_post_norm:
-            b = proj.bias.float() if proj.bias is not None else 0
-            per_head = per_head * _post_norm_scale(h, l, per_head.sum(0) + b)
+        b = proj.bias.float() if proj.bias is not None else 0
+        per_head = per_head * h.adapter.post_norm_scale(h.model, l, per_head.sum(0) + b)
         out[l] = per_head @ d
     return out
 

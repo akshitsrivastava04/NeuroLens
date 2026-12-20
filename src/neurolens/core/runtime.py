@@ -9,7 +9,7 @@ class Harness:
 
     _HEAD_SITES = ("attn_q", "attn_k", "attn_v", "attn_z")
 
-    def __init__(self, model, tokenizer, compile=False):
+    def __init__(self, model, tokenizer, compile=False, check=True):
         self.model = model.eval().requires_grad_(False)
         self.tok = tokenizer
         self.n_layers = model.config.num_hidden_layers
@@ -23,6 +23,8 @@ class Harness:
                              f"computes; load it with from_pretrained(..., attn_implementation='eager')")
         self._ep = None 
         self._programs = {}
+        if check:
+            self.check_adapter()
 
     def _encode(self, prompt):
         enc = self.tok(prompt, return_tensors="pt").to(self.device)
@@ -116,6 +118,29 @@ class Harness:
             D = getattr(cfg, "head_dim", None) or self.hidden // H 
             return (1, H, seq, D)
         return (1, seq, self.hidden)
+
+    @torch.no_grad()
+    def check_adapter(self, prompt="The capital of India is", rtol=1e-3):
+        """
+        embed + other stream input + every attn_out / mlp_out must equaal the final residual. 
+
+        A wrong adapter (module paths, post-norms, position embeddings) fails here,  not inside a method
+        """
+        L = self.n_layers
+        comps = [(l, s) for l in range(L) for s in ("attn_out", "mlp_out")]
+        last = (L - 1, "resid_post")
+        _, acts = self.run(prompt, taps=[(0, "embed")] + comps + [last])
+        ids, _ = self._encode(prompt)
+        total = acts[(0, "embed")] + sum(acts[k] for k in comps) 
+        for v in self.adapter.stream_inputs(self.model, ids).values():
+            total = total + v 
+        ref = acts[last]
+        err = (total - ref).abs().max().item()
+        if err > rtol * ref.abs().max().item():
+            raise ValueError(f"adapter check failed for {self.model.config.model_type}: components miss "
+                             f"the residual stream by {err:.3g}; check the adapter's module paths, "
+                             "post-norms and stream inputs")
+        return err
     
     def forward_with_deltas(self, prompt, taps, add_sites, lrp=None, patches=None):
         """
