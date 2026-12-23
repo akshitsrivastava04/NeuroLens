@@ -20,6 +20,8 @@ no code was copied from them unless stated.
   Automated Circuit Discovery", 2023. arXiv:2310.10348
 - **AtP\* (QK fix, GradDrop)**: Kramár, Lieberum, Shah & Nanda, "AtP\*: An efficient and
   scalable method for localizing LLM behaviour to components", 2024. arXiv:2403.00745
+- **Integrated gradients**: Sundararajan, Taly & Yan, "Axiomatic Attribution for Deep
+  Networks", 2017. arXiv:1703.01365
 - **Directional ablation**: Arditi et al., "Refusal in Language Models Is Mediated by a
   Single Direction", 2024. arXiv:2406.11717
 - **Direct logit attribution and per-head decomposition**: Elhage et al., "A Mathematical
