@@ -37,7 +37,7 @@ def rewrite(ep, n_layers, taps=(), patches=(), adds=(), projects=(), lrp=None, a
     
     if lrp is not None and adapter is not None and not adapter.lrp_supported:
         raise NotImplementedError(
-            "LRP rules are implemented for Llama-like families only (pre-norm RMSNorm, SiLU-gated MLP)")
+            "LRP rules are not implemented for families with post-norms (Gemma)")
     lrp_nodes = find_lrp_nodes(src.graph, adapter) if lrp is not None else None
     last_ph = [n for n in src.graph.nodes if n.op == "placeholder"][-1]
 

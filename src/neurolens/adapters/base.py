@@ -22,10 +22,15 @@ class Adapter:
     attn_post_norm: str | None = None 
     mlp_post_norm: str | None = None 
 
-    @property 
+    @property
     def lrp_supported(self):
-        """LRP / J++ rules exist for Llama-like layout: pre-norm RMS norm, no post-norms"""
-        return self.norm == "rms" and self.attn_post_norm is None 
+        """LRP rules exist for pre-norm blocks (RMSNorm + SiLU gate, or LayerNorm + GELU); no post-norms."""
+        return self.attn_post_norm is None
+
+    @property
+    def jpp_supported(self):
+        """J++ weight search also needs an RMSNorm head: a LayerNorm bias breaks its linear readout."""
+        return self.lrp_supported and self.norm == "rms"
 
     @property
     def attn_writer(self):

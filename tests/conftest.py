@@ -16,9 +16,10 @@ ATOL = 1e-4
 
 @pytest.fixture(autouse=True)
 def _skip_needs_lrp(request):
-    if request.node.get_closest_marker("needs_lrp") and "lm" in request.fixturenames:
-        if not get_adapter(request.getfixturevalue("lm")[1]).lrp_supported:
-            pytest.skip("RMSNorm families only (LRP / J++ linear readout)")
+    for marker, flag in (("needs_lrp", "lrp_supported"), ("needs_jpp", "jpp_supported")):
+        if request.node.get_closest_marker(marker) and "lm" in request.fixturenames:
+            if not getattr(get_adapter(request.getfixturevalue("lm")[1]), flag):
+                pytest.skip(f"family without {flag}")
             
 @pytest.fixture(autouse=True)
 def _free_compile_caches():

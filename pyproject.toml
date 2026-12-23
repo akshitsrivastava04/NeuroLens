@@ -31,7 +31,7 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 log_level = "WARNING"
-markers = ["slow: loads a model (tests using the lm fixture)", "needs_lrp: needs a family with LRP rules (Llama-like)"]
+markers = ["slow: loads a model (tests using the lm fixture)", "needs_lrp: needs a family with LRP rules", "needs_jpp: needs a family with J++ weight search (RMSNorm head)"]
 
 [tool.ruff]
 line-length = 100

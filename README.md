@@ -133,7 +133,7 @@ See [`examples/probe_to_vllm_hook.py`](examples/probe_to_vllm_hook.py).
 | Qwen3 (dense) | Qwen3-0.6B | ✅ supported, CI |
 | Llama 2 / 3.x and `llama`-type models | Llama-3.2-1B-Instruct, SmolLM2-1.7B | ✅ supported, CI |
 | Mistral | tiny random-weight model (structure and parity) | ✅ supported, CI |
-| GPT-2 | gpt2 (124M) | ✅ supported, CI (LRP / J++ need RMSNorm: not available) |
+| GPT-2 | gpt2 (124M) | ✅ supported, CI (LRP included; J++ weight search needs an RMSNorm head) |
 | Gemma 3 (text) | gemma-3-270m | ✅ supported (LRP / J++ not available) |
 | Gemma 2 | gemma-2-2b | ✅ supported, load with `attn_implementation="eager"` (LRP / J++ not available) |
 

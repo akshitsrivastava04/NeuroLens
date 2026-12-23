@@ -1,7 +1,7 @@
 """LRP as graph rewrites: detach-based propagation rules (Relp / R-lens)
 
 Scope follows jpp_lens's 'rlens' preset (Apache-2.0; independent implementation):
-residual-stream RMSNorms + the gated MLP; attention untouched. Forward values are
+residual-stream norms (RMSNorm or LayerNorm) + the MLP; attention untouched. Forward values are
 unchanged (up to SiLU kernel rounding); only gradients change."""
 
 from dataclasses import dataclass
@@ -10,7 +10,6 @@ from neurolens.core.sites import _scope
 from neurolens.adapters.base import LLAMA_LIKE
 
 aten = torch.ops.aten 
-RESID_NORMS = ("input_layernorm", "post_attention_layernorm")
 
 @dataclass(frozen=True)
 class LrpRules:
@@ -20,36 +19,49 @@ class LrpRules:
 
 RLENS = LrpRules()
 
-def _is_resid_norm(scope):
-    return scope is not None and (
-        scope.rsplit(".", 1)[-1] in RESID_NORMS or scope.endswith("model.norm")
-    )
-
 def find_lrp_nodes(graph, adapter=None):
     """source-graph nodes each rule rewrites: {'ln': set, 'silu': set, 'gate_mul': set}"""
-    mlp = f".{(adapter or LLAMA_LIKE).mlp}"
-    ln, silu = set(), set()
+    a = adapter or LLAMA_LIKE
+    norms = {a.attn_norm, a.mlp_norm, a.graph_names()["final_norm"]}
+    ln, act = set(), set()
     for n in graph.nodes:
-        if n.op != "call_function":
-            continue
         s = _scope(n)
-        if n.target == aten.rsqrt.default and _is_resid_norm(s):
+        if n.op != "call_function" or s is None: 
+            continue 
+        if n.target in (aten.rsqrt.default, aten.layer_norm.default) and s.rsplit(".", 1)[-1] in norms: 
             ln.add(n)
-        elif n.target == aten.silu.default and s is not None and mlp in s:
-            silu.add(n)
+        elif n.target in (aten.silu.default, aten.tanh.default) and f".{a.mlp}" in s:
+            act.add(n)
+    if not ln or not act:
+        raise NotImplementedError("LRP rules: no known residual norm  or MLP activations in this graph")
+
     gate_mul = {
         n for n in graph.nodes
-        if n.op == "call_function" and n.target == aten.mul.Tensor
-        and any(a in silu for a in n.args)
+        if n.op == "call_function" and n.target == aten.mul.Tensor 
+        and any(x in act and x.target == aten.silu.default for x in n.args)
     }
-    return {"ln": ln, "silu": silu, "gate_mul": gate_mul}
+    return {"ln": ln, "act": act, "gate_mul": gate_mul}
+
+def _layer_norm_frozen(new, out):
+    """layer_norm(x) as (x - mean) * detach (1 / std) * w + b."""
+
+    x, _, w, b, eps = out.args[:5]
+    xc = new.call_function(aten.sub.Tensor, (x, new.call_function(aten.mean.dim, (x, [-1], True))))
+    var = new.call_function(aten.mean.dim, (new.call_function(aten.mul.Tensor, (xc, xc)), [-1], True))
+    inv = new.call_function(aten.rsqrt.default, (new.call_function(aten.add.Tensor, (var, eps)),))
+    y = new.call_function(aten.mul.Tensor, (xc, new.call_function(aten.detach.default, (inv,))))
+    return new.call_function(aten.add.Tensor, (new.call_function(aten.mul.Tensor, (y, w)), b))
 
 def apply_lrp(new, node, env, rules, nodes):
     """The node downstream ops should use in place of `node` (env[node] if no rule applies)."""
     out = env[node]
     if rules.ln and node in nodes["ln"]:
+        if node.target == aten.layer_norm.default:
+            return _layer_norm_frozen(new, out)
         return new.call_function(aten.detach.default, (out,))
-    if rules.identity and node in nodes["silu"]:
+    if rules.identity and node in nodes["act"]:
+        if node.target == aten.tanh.default:
+            return new.call_function(aten.detach.default, (out,))
         z = env[node.args[0]]
         gate = new.call_function(aten.detach.default,
                                  (new.call_function(aten.sigmoid.default, (z,)),))

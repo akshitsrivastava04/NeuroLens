@@ -5,7 +5,7 @@ from neurolens.core.lrp import RLENS
 from neurolens.core.runtime import Harness
 
 
-def test_lrp_refuses_non_rms_families(lm):
+def test_lrp_refuses_unsupported_families(lm):
     tok, model = lm
 
     if get_adapter(model).lrp_supported:
