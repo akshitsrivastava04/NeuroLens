@@ -8,7 +8,7 @@ from neurolens.methods.jpp_weights import (
 )
 from neurolens.methods.lenses import logit_lens
 
-pytestmark = pytest.mark.needs_lrp
+pytestmark = pytest.mark.needs_jpp
 
 def test_linear_trick_matches_real_readout(lm):
     tok, model = lm
