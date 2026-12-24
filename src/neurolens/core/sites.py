@@ -24,6 +24,18 @@ def module_outputs(graph, prefix):
         if _inside(n, prefix) and any(not _inside(u, prefix) for u in n.users)
     ]    
 
+def module_input(graph, prefix):
+    """The one activation computed outside module `prefix` and read inside it."""
+    found = [
+        n for n in graph.nodes
+        if n.op == "call_function" and not _inside(n, prefix)
+        and isinstance(n.meta.get("val"), torch.Tensor)
+        and any(_inside(u, prefix) for u in n.users)
+    ]
+    if len(found) != 1:
+        raise ValueError(f"expected one input to {prefix}, found {len(found)}")
+    return found[0]
+
 def layer_prefix(graph, layers_name="layers"):
     """Find the path template for decoder layers, e.g. 'model.layers'."""
     pat = re.compile(rf"(.*\.{re.escape(layers_name)})\.\d+")
@@ -65,6 +77,11 @@ def find_sites(graph, n_layers, adapter=None):
         sites[(i, "resid_pre")] = embed if i == 0 else sites[(i - 1, "resid_post")]
         sites[(i, "attn_out")] = attn_out
         sites[(i, "resid_mid")] = resid_mid
+
+        down = f"{L}.{a.mlp}.{a.mlp_down}"
+        if any(_inside(n, down) for n in graph.nodes):
+            sites[(i, "mlp_act")] = module_input(graph, down)
+
         sites[(i, "mlp_out")] = mlp_out
         sites[(i, "resid_post")] = resid_post
     return sites

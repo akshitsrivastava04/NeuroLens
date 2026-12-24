@@ -17,5 +17,7 @@ def test_find_sites_shapes(lm):
         shape = tuple(node.meta["val"].shape)
         if name in ("attn_q", "attn_k", "attn_v", "attn_z"):
             assert shape[0] == 1 and shape[1] == H and shape[3] == head_dim, (layer, name, shape)
+        elif name == "mlp_act":
+            assert shape == (1, T, get_adapter(model).neuron_weights(model, layer)[0].shape[1]), (layer, name, shape)
         else:
             assert shape[0] == 1 and shape[2] == cfg.hidden_size, (layer, name, shape)

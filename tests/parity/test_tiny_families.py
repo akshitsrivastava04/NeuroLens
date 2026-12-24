@@ -46,7 +46,7 @@ def test_parity_and_every_site(family, tok):
     assert torch.allclose(logits, ref, atol=1e-4 * ref.abs().max().item())
     T = ids.shape[1]
     for x in sites:
-        want = (1, s["n_heads"], T, s["head_dim"]) if x["kind"] == "head" else (1, T, 64)
+        want = {"head": (1, s["n_heads"], T, s["head_dim"]), "neuron": (1, T, 128)}.get(x["kind"], (1, T, 64))
         assert acts[(x["layer"], x["name"])].shape == want, x
 
 

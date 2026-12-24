@@ -22,6 +22,9 @@ register_adapter("internlm2", Adapter(
     embed="model.tok_embeddings", unembed="output"))
 ```
 
+`mlp_down` names the MLP's down-projection (default `down_proj`). The neuron site `mlp_act` and
+`Harness.structure()` need it.
+
 ## Tier 3: different architecture
 
 Post-sublayer norms (OLMo-2, Gemma 2/3), `(1 + w)` RMSNorm or embedding scaling (Gemma),
