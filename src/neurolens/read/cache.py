@@ -7,7 +7,7 @@ def _select(seq, positions):
         return torch.arange(seq)
     if positions == "last":
         return torch.tensor([seq - 1])
-    return torch.tensors([p % seq for p in positions])
+    return torch.tensor([p % seq for p in positions])
 
 @torch.no_grad()
 def collect(h, prompts, sites, positions="last", writer=None):

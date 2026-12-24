@@ -84,7 +84,8 @@ for layer, lg in per_layer.items():
 plus receiver sites `attn_in`, `mlp_in`, `readout_in` for edge-level work.
 Head-level sites `attn_q`, `attn_k`, `attn_v`, `attn_z` (per-head query, key, value and
 attention output, shape `(1, heads, T, head_dim)`); patch a single head with
-`h.head_mask(T, [head])`.
+`h.head_mask(T, [head])`. Neuron site `mlp_act` (the input of the MLP's down-projection, shape
+`(1, T, n_neurons)`); patch single neurons with `h.neuron_mask(T, [neuron])`.
 
 <img src="assets/divider.svg" width="100%">
 
@@ -98,10 +99,10 @@ attention output, shape `(1, heads, T, head_dim)`); patch a single head with
 | Read | Write | Gradients | Lenses | Validate / export |
 |---|---|---|---|---|
 | Activation cache + disk store | Activation patching | Attribution patching (AtP, per site and per head), AtP* (QK fix, GradDrop) | Logit lens | Exact patching vs AtP agreement |
-| Direct logit attribution (per layer, per head) | Zero / mean / resample ablation | Edge attribution patching (EAP) | Tuned lens | Direction check vs random baseline |
+| Direct logit attribution (per layer, head and neuron), max-activating examples | Zero / mean / resample ablation | Edge attribution patching (EAP) | Tuned lens | Direction check vs random baseline |
 | Linear probes | Steering (diff of means) | Gradient × input, saliency, integrated gradients | J-lens (Jacobian) | vLLM-Hook steering export |
 | Causal tracing (ROME) | Directional ablation, in-graph | Jacobians, LRP rules | J++ (routed experts) | |
-| Attention patterns, per-head outputs | Per-head patching (`head_mask`) | | | |
+| Attention patterns, per-head outputs | Per-head and per-neuron patching (`head_mask`, `neuron_mask`) | | | |
 
 ## ▚ Results so far
 

@@ -26,6 +26,11 @@ class Harness:
         if check:
             self.check_adapter()
 
+    @property
+    def n_neurons(self):
+        """Neurons per MLP: the input width of its down-projection."""
+        return self.adapter.neuron_weights(self.model, 0)[0].shape[1]
+    
     def _encode(self, prompt):
         enc = self.tok(prompt, return_tensors="pt").to(self.device)
         return enc["input_ids"], enc["attention_mask"]
@@ -56,6 +61,15 @@ class Harness:
         pos = slice(None) if positions is None else list(positions)
         for hd in heads:
             m[0, hd, pos, 0] = True
+        return m
+
+    def neuron_mask(self, seq, neurons, positions=None):
+        """Bool mask (1, seq, n_neurons) selecting `neurons` at `positions` (all if None),
+        for patches/adds on mlp_act sites."""
+        m = torch.zeros(1, seq, self.n_neurons, dtype=torch.bool, device=self.device)
+        pos = slice(None) if positions is None else list(positions)
+        for n in neurons:
+            m[0, pos, n] = True
         return m
     
     def structure(self):
@@ -90,7 +104,8 @@ class Harness:
                           site(i, "attn_q", "head"), site(i, "attn_k", "head"),
                           site(i, "attn_v", "head"), site(i, "attn_z", "head"),
                           site(i, "resid_mid", "stream"),
-                          site(i, "mlp_in", "receiver"), site(i, "mlp_out", "component"),
+                          site(i, "mlp_in", "receiver"), site(i, "mlp_act", "neuron"),
+                          site(i, "mlp_out", "component"),
                           site(i, "resid_post", "stream")],
             })
 
@@ -101,7 +116,7 @@ class Harness:
             "n_heads": getattr(cfg, "num_attention_heads", None),
             "head_dim": getattr(cfg, "head_dim", None) or self.hidden // cfg.num_attention_heads,
             "n_kv_heads": getattr(cfg, "num_key_value_heads", None),
-            "intermediate_size": getattr(cfg, "intermediate_size", None),
+            "intermediate_size": self.n_neurons,
             "params": params(m),
             "embed": {"path": a.embed, "params": params(mod(a.embed)),
                       "sites": [site(0, "embed", "stream")]},
@@ -117,6 +132,10 @@ class Harness:
             H = cfg.num_attention_heads
             D = getattr(cfg, "head_dim", None) or self.hidden // H 
             return (1, H, seq, D)
+        
+        if site[1] == "mlp_act":
+            return (1, seq, self.n_neurons)
+        
         return (1, seq, self.hidden)
 
     @torch.no_grad()

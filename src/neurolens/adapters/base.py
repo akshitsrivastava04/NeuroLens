@@ -10,6 +10,7 @@ class Adapter:
     attn: str = "self_attn"
     attn_o: str = "o_proj"
     mlp: str = "mlp"
+    mlp_down: str = "down_proj"
     attn_norm: str = "input_layernorm"  
     mlp_norm: str = "post_attention_layernorm"
     embed: str = "model.embed_tokens"
@@ -56,11 +57,17 @@ class Adapter:
         W = proj.weight.t() if self.o_proj_transposed else proj.weight 
         return W.reshape(W.shape[0], H, D)
 
-    def post_norm_scale(self, model, layer, raw):
-        """Attention post-norm frozen at the raw attention output; 1.0 if the family has none."""
-        if self.attn_post_norm is None:
+    def neuron_weights(self, model, layer):
+        """MLP down-projection as ((hidden, neurons) weight, bias or None), whatever its storage layout."""
+        proj = attrgetter(f"{self.layers}.{layer}.{self.mlp}.{self.mlp_down}")(model)
+        return (proj.weight.t() if self.o_proj_transposed else proj.weight), proj.bias
+
+    def post_norm_scale(self, model, layer, raw, part="attn"):
+        """The part's ("attn" or "mlp") post-norm frozen at its raw output; 1.0 if the family has none."""
+        name = getattr(self, f"{part}_post_norm")
+        if name is None:
             return 1.0
-        norm = attrgetter(f"{self.layers}.{layer}.{self.attn_post_norm}")(model)
+        norm = attrgetter(f"{self.layers}.{layer}.{name}")(model)
         return self.frozen_norm(norm, raw)[0]
 
     def stream_inputs(self, model, ids):
@@ -83,7 +90,7 @@ class Adapter:
 LLAMA_LIKE = Adapter()
 
 GPT2 = Adapter(
-    layers="transformer.h", attn="attn", attn_o="c_proj", mlp="mlp",
+    layers="transformer.h", attn="attn", attn_o="c_proj", mlp="mlp", mlp_down="c_proj",
     attn_norm="ln_1", mlp_norm="ln_2", embed="transformer.wte",
     final_norm="transformer.ln_f", unembed="lm_head",
     norm="layernorm", o_proj_transposed=True, pos_embed="transformer.wpe",
