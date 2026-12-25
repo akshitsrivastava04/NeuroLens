@@ -28,6 +28,8 @@ no code was copied from them unless stated.
   Representations of Language Models", 2024. arXiv:2401.06102
 - **Probe control tasks and selectivity**: Hewitt & Liang, "Designing and Interpreting Probes with
   Control Tasks", 2019. arXiv:1909.03368
+- **Steering side effects (KL on benign text)**: after Stickland et al., "Steering Without Side Effects:
+  Improving Post-Deployment Control of Language Models", 2024. arXiv:2406.15518
 - **Directional ablation**: Arditi et al., "Refusal in Language Models Is Mediated by a
   Single Direction", 2024. arXiv:2406.11717
 - **Direct logit attribution and per-head decomposition**: Elhage et al., "A Mathematical
