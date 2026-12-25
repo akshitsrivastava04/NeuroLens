@@ -17,7 +17,7 @@ def collect(h, prompts, sites, positions="last", writer=None):
     With writer: streams rows to disk and returns None.
     """
     rows = {s: [] for s in sites}
-    prompt_idx, pos_all = [], []
+    prompt_idx, pos_all, tokens = [], [], []     
 
     for i, prompt in enumerate(prompts):
         _, acts = h.run(prompt, taps=sites)
@@ -32,6 +32,7 @@ def collect(h, prompts, sites, positions="last", writer=None):
                 rows[s].append(picked[s].cpu())
             prompt_idx.append(torch.full((len(pos),), i))
             pos_all.append(pos)
+            tokens.append(h._encode(prompt)[0][0].cpu()[pos])
 
     if writer is not None:
         return None
@@ -39,4 +40,5 @@ def collect(h, prompts, sites, positions="last", writer=None):
         "acts": {s: torch.cat(rows[s]) for s in sites},
         "prompt_idx": torch.cat(prompt_idx),
         "pos": torch.cat(pos_all),
+        "token_id": torch.cat(tokens),     
     }

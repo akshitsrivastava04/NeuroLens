@@ -26,6 +26,8 @@ no code was copied from them unless stated.
   Networks", 2017. arXiv:1703.01365
 - **Patchscopes**: Ghandeharioun et al., "Patchscopes: A Unifying Framework for Inspecting Hidden
   Representations of Language Models", 2024. arXiv:2401.06102
+- **Probe control tasks and selectivity**: Hewitt & Liang, "Designing and Interpreting Probes with
+  Control Tasks", 2019. arXiv:1909.03368
 - **Directional ablation**: Arditi et al., "Refusal in Language Models Is Mediated by a
   Single Direction", 2024. arXiv:2406.11717
 - **Direct logit attribution and per-head decomposition**: Elhage et al., "A Mathematical
