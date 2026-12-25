@@ -102,7 +102,7 @@ attention output, shape `(1, heads, T, head_dim)`); patch a single head with
 | Direct logit attribution (per layer, head and neuron), max-activating examples | Zero / mean / resample ablation | Edge attribution patching (EAP) | Tuned lens | Direction check vs random baseline |
 | Linear probes | Steering (diff of means) | Gradient × input, saliency, integrated gradients | J-lens (Jacobian) | vLLM-Hook steering export |
 | Causal tracing (ROME) | Directional ablation, in-graph | Jacobians, LRP rules | J++ (routed experts) | |
-| Attention patterns, per-head outputs | Per-head and per-neuron patching (`head_mask`, `neuron_mask`) | | | |
+| Attention patterns, per-head outputs | Per-head and per-neuron patching (`head_mask`, `neuron_mask`) | | Patchscopes | |
 
 ## ▚ Results so far
 

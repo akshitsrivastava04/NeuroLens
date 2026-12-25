@@ -32,6 +32,10 @@ class Harness:
         return self.adapter.neuron_weights(self.model, 0)[0].shape[1]
     
     def _encode(self, prompt):
+        """(ids, mask), each (1, T). prompt: text, or a tensor of token ids."""
+        if torch.is_tensor(prompt):
+            ids = prompt.reshape(1, -1).to(self.device)
+            return ids, torch.ones_like(ids)
         enc = self.tok(prompt, return_tensors="pt").to(self.device)
         return enc["input_ids"], enc["attention_mask"]
     

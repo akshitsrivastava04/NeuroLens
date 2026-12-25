@@ -24,6 +24,8 @@ no code was copied from them unless stated.
   "Transformer Feed-Forward Layers Are Key-Value Memories", 2021. arXiv:2012.14913
 - **Integrated gradients**: Sundararajan, Taly & Yan, "Axiomatic Attribution for Deep
   Networks", 2017. arXiv:1703.01365
+- **Patchscopes**: Ghandeharioun et al., "Patchscopes: A Unifying Framework for Inspecting Hidden
+  Representations of Language Models", 2024. arXiv:2401.06102
 - **Directional ablation**: Arditi et al., "Refusal in Language Models Is Mediated by a
   Single Direction", 2024. arXiv:2406.11717
 - **Direct logit attribution and per-head decomposition**: Elhage et al., "A Mathematical
