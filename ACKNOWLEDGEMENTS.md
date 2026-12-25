@@ -30,6 +30,9 @@ no code was copied from them unless stated.
   Control Tasks", 2019. arXiv:1909.03368
 - **Steering side effects (KL on benign text)**: after Stickland et al., "Steering Without Side Effects:
   Improving Post-Deployment Control of Language Models", 2024. arXiv:2406.15518
+- **Transcoders**: Dunefsky et al., "Transcoders Find Interpretable LLM Feature Circuits", 2024.
+  arXiv:2406.11944. Pretrained weights: Gemma Scope 2 (Google DeepMind, CC-BY-4.0). File formats follow
+  SAELens and circuit-tracer
 - **Directional ablation**: Arditi et al., "Refusal in Language Models Is Mediated by a
   Single Direction", 2024. arXiv:2406.11717
 - **Direct logit attribution and per-head decomposition**: Elhage et al., "A Mathematical
