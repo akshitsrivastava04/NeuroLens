@@ -56,3 +56,55 @@ class ProbeAt:
     probe: object
     site: tuple
     labels: list | None = None
+
+
+
+@dataclass
+class LayerScores:
+    """Scores that live in layers: {key: number or tensor}, as most methods return them.
+
+    A key is a layer, (layer, name), a pair of those for an edge, or a string for parts outside
+    every layer. Fits attribution_patching, direct_logit_attribution, neuron_dla, head_atp_qk, ...
+    """
+    scores: dict
+
+    @classmethod
+    def edges(cls, scores, senders, receivers):
+        """From edge_attribution_patching: LayerScores.edges(*result). Non-causal pairs (NaN) are left out."""
+        return cls({(u, v): scores[i, j] for i, u in enumerate(senders) for j, v in enumerate(receivers)
+                    if not scores[i, j].isnan()})
+
+    @classmethod
+    def trace(cls, result):
+        """From causal_trace: one row of scores (a value per position) for each layer and site."""
+        return cls({(l, s): grid[i] for s, grid in result["effects"].items() for i, l in enumerate(result["layers"])})
+
+    @staticmethod
+    def layers_of(key):
+        """The layers a key lies in; none for the embedding, the readout and named extras."""
+        if isinstance(key, int):
+            return [key]
+        if isinstance(key, str) or key[1] in ("embed", "readout_in"):
+            return []
+        if isinstance(key[0], tuple):
+            return sorted({l for end in key for l in LayerScores.layers_of(end)})
+        return [key[0]]
+
+    def top(self, k=10):
+        """[(key, index, score)]: the k largest absolute scores that lie in a layer, largest first."""
+        found = []
+        for key, s in self.scores.items():
+            if self.layers_of(key):
+                flat = torch.as_tensor(s).detach().float().cpu()
+                best = flat.flatten().abs().topk(min(k, flat.numel())).indices
+                found += [(key, [int(i) for i in torch.unravel_index(b, flat.shape)], flat.flatten()[b].item())
+                          for b in best]
+        return sorted(found, key=lambda f: abs(f[2]), reverse=True)[:k]
+
+
+@dataclass
+class Report:
+    """A result with nothing to serve: any method's return value, and the prompt it is about."""
+    method: str
+    result: object
+    prompt: object = None

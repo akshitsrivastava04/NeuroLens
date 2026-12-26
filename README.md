@@ -36,7 +36,7 @@ What that buys you:
 - **Gradients and Jacobians.** Attribution patching, EAP, gradient × input, integrated gradients, J-lens and J++
   all run through the same rewritten graph.
 - **Causal checks built in.** Findings can be ablated and re-measured before you trust them.
-- **Export to serving.** Steering vectors, ablations, top heads, lenses and probes export to [vLLM-Hook](https://github.com/IBM/vLLM-Hook)'s
+- **Export to serving.** Steering vectors, ablations, top heads, lenses, probes and layer scores export to [vLLM-Hook](https://github.com/IBM/vLLM-Hook)'s
   config format; steering and ablation reproduce **token-for-token** there (fp32).
 
 <img src="assets/divider.svg" width="100%">
@@ -100,7 +100,7 @@ attention output, shape `(1, heads, T, head_dim)`); patch a single head with
 |---|---|---|---|---|
 | Activation cache + disk store | Activation patching | Attribution patching (AtP, per site and per head), AtP* (QK fix, GradDrop) | Logit lens | Exact patching vs AtP agreement |
 | Direct logit attribution (per layer, head and neuron), max-activating examples | Zero / mean / resample ablation | Edge attribution patching (EAP) | Tuned lens | Direction check vs random baseline |
-| Linear probes, control tasks (selectivity), pretrained transcoders | Steering (diff of means) | Gradient × input, saliency, integrated gradients | J-lens (Jacobian) | vLLM-Hook export (steering, ablation, heads, lenses, probes) |
+| Linear probes, control tasks (selectivity), pretrained transcoders | Steering (diff of means) | Gradient × input, saliency, integrated gradients | J-lens (Jacobian) | vLLM-Hook export (steering, ablation, heads, lenses, probes, layer scores), JSON reports |
 | Causal tracing (ROME) | Directional ablation, in-graph | Jacobians, LRP rules | J++ (routed experts) | Steering side effects vs random vector |
 | Attention patterns, per-head outputs | Per-head and per-neuron patching (`head_mask`, `neuron_mask`) | | Patchscopes | Transcoder quality (loss recovered) |
 

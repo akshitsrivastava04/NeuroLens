@@ -3,10 +3,11 @@
 Run from a vLLM-Hook checkout with NeuroLens and vLLM installed, one kind at a time:
 
     export VLLM_WORKER_MULTIPROC_METHOD=spawn
-    python path/to/check_vllm_hook_export.py steer      # also: ablate, heads
+    python path/to/check_vllm_hook_export.py steer      # also: ablate, heads, lens, probe, layers
 
 steer and ablate compare greedy continuations token by token; heads compares the attention
 of the exported heads; lens and probe compare probabilities. Both sides run in float32.
+layers compares the hidden states of the layers with the largest direct logit attribution.
 lens uses the logit lens, or a J-lens / J++ lens saved with save_jlens if you pass --jlens.
 """
 import argparse
@@ -23,7 +24,8 @@ def in_neurolens(args):
 
     from neurolens.core.runtime import Harness
     from neurolens.export import export
-    from neurolens.findings import Ablation, Lens, ProbeAt, Steering
+    from neurolens.findings import Ablation, LayerScores, Lens, ProbeAt, Steering
+    from neurolens.methods.dla import direct_logit_attribution, logit_diff_attribution
     from neurolens.methods.heads import attention_pattern, head_dla
     from neurolens.methods.jlens import jlens_decode, load_jlens
     from neurolens.methods.lenses import logit_lens
@@ -40,6 +42,13 @@ def in_neurolens(args):
         pattern = attention_pattern(h, args.prompt, sorted({l for l, _, _ in top}))
         return export(scores, out, args.kind, h, k=args.k), {(l, i): pattern[l][i, -1] for l, i, _ in top}
 
+    if args.kind == "layers":
+        good, bad = (tok.encode(w, add_special_tokens=False)[0] for w in (" great", " terrible"))
+        scores = LayerScores(logit_diff_attribution(direct_logit_attribution(h, args.prompt, [good, bad])))
+        sites = [(l, "resid_post") for l in sorted({l for key, _, _ in scores.top(args.k) for l in scores.layers_of(key)})]
+        acts = h.run(args.prompt, taps=sites)[1]
+        return export(scores, out, args.kind, h, k=args.k), {s[0]: acts[s][0, -1] for s in sites}
+    
     if args.kind == "lens":
         J = load_jlens(args.jlens) if args.jlens else None
         layers = sorted(J) if J else [h.n_layers // 2, 3 * h.n_layers // 4, h.n_layers - 1]
@@ -78,6 +87,16 @@ def read_in_vllm_hook(args, cfg):
     out = llm.generate(args.prompt, SamplingParams(temperature=0.0, max_tokens=1))[0]
     return llm.analyze(analyzer_spec={"config": str(cfg), "k": args.k}, probes=out.probes), llm.llm.get_tokenizer()
 
+def layers_in_vllm_hook(args, cfg):
+    """{layer: hidden state of the last prompt token}, captured from the exported config."""
+    from mia import MiaLLM
+    from vllm import SamplingParams
+
+    llm = MiaLLM(model=args.model, worker_name="capture_hs", analyzer_name="hidden_states", config_file=str(cfg),
+                 enforce_eager=True, dtype="float32", max_model_len=512, gpu_memory_utilization=0.7)
+    out = llm.generate(args.prompt, SamplingParams(temperature=0.0, max_tokens=1))[0]
+    states = llm.analyze(probes=out.probes)["hidden_states"]
+    return {int(name.split(".")[-1]): rows[0].reshape(-1) for name, rows in states.items()}
 
 def compare_reading(args, ours, got, tok):
     if args.kind == "probe":
@@ -114,7 +133,7 @@ def in_vllm_hook(args, cfg):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("kind", choices=["steer", "ablate", "heads", "lens", "probe"])
+    p.add_argument("kind", choices=["steer", "ablate", "heads", "lens", "probe", "layers"])
     p.add_argument("--model", default="Qwen/Qwen2.5-0.5B-Instruct")
     p.add_argument("--prompt", default="I went to the new restaurant last night and")
     p.add_argument("--alpha", type=float, default=2.0)
@@ -125,6 +144,13 @@ def main():
     args = p.parse_args()
 
     cfg, ours = in_neurolens(args)
+
+    if args.kind == "layers":
+        theirs = layers_in_vllm_hook(args, cfg)
+        assert ours.keys() == theirs.keys(), (sorted(ours), sorted(theirs))
+        worst = max(((ours[l].cpu() - theirs[l].float().cpu()).norm() / ours[l].norm().cpu()).item() for l in ours)
+        print(f"\nlayers {sorted(ours)}\nlargest relative difference: {worst:.1e}\nmatch: {worst < 1e-2}")
+        return
     
     if args.kind in ("lens", "probe"):
         worst = compare_reading(args, ours, *read_in_vllm_hook(args, cfg))

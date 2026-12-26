@@ -60,4 +60,4 @@ def causal_trace(h, prompt, subject, answer_id, sites=SITES, layers=None, window
 
         effects[s] = grid - p_corrupt
     return {"p_clean": prob(clean_logits), "p_corrupt": p_corrupt,
-            "subject": subj, "effects": effects}
+            "subject": subj, "layers": layers, "effects": effects}
