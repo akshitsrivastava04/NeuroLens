@@ -7,7 +7,7 @@ All default to Qwen2.5-0.5B-Instruct (ungated; ~1 GB download).
 |---|---|---|
 | [`probe_to_vllm_hook.py`](probe_to_vllm_hook.py) | Find a steering direction, export it, serve it in vLLM-Hook; `--compare --fp32` checks the outputs match token for token | ~2 min, GPU + vLLM-Hook |
 | [`causal_trace.py`](causal_trace.py) | Causal tracing (ROME): which layers and tokens carry a fact | ~3 min GPU, longer on CPU |
-| [`jpp_lens_eval.py`](jpp_lens_eval.py) | Fit a J++ lens, compare with logit lens and R-lens on the J-lens readout evals (needs jpp_lens eval data, `pip install neuro-lens[examples]`) | ~25 min GPU; `--n-fit 16` ~5 min |
+| [`jpp_lens_eval.py`](jpp_lens_eval.py) | Fit J++ lenses and compare them with the logit lens, J-lens and R-lens on the J-lens readout evals: held-out scores for every item, with 95% intervals (needs jpp_lens eval data, `pip install neurolens-interp[examples]`) | a few hours on a laptop GPU; resumes after an interruption |
 ## probe_to_vllm_hook.py
 
 Run from a vLLM-Hook checkout, which resolves config paths against the working directory:
