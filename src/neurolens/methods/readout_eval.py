@@ -108,3 +108,43 @@ def readout_pass_any(h, lens, items, k=10, filter_readout=True):
     hits, pairs = _layer_hits(h, lens, items, k, filter_readout)
     any_hit = torch.stack(list(hits.values())).any(0)
     return float(macro_mean(any_hit.float(), pairs))
+
+def readout_filter(h, items):
+    """(vocab, ) mask of tokens left out of the ranking: no letter or digit, unless an item asks for them."""
+    keep = build_pairs(items).candidates.flatten().tolist()
+    return readout_exclusion_mask(h.tok, h.adapter.module(h.model, "unembed").out_features, keep).to(h.device)
+
+@torch.no_grad()
+def best_ranks(h, lens, items, excluded=None):
+    """[[rank, ...], ...]: per item, each intermediate's best rank over all layers (1 = top token)"""
+    pairs = build_pairs(items, h.device)
+    T = transports(h, {l: J.unsqueeze(0) for l, J in lens.items()}, items)
+    best = None 
+    for l in lens: 
+        logits = expert_logits(h, T[l])[:, 0]
+        if excluded is not None: 
+            logits = logits.masked_fill(excluded[None, :], float("-inf"))
+        per_pair = logits[pairs.item]
+        score = per_pair.gather(1, pairs.candidates).amax(1, keepdim=True)
+        rank = 1 + (per_pair > score).sum(1)
+        best = rank if best is None else torch.minimum(best, rank)
+    out = [[] for _ in items]
+    for i, r in zip(pairs.item.tolist(), best.tolist()):
+        out[i].append(r)
+    return out
+
+def bootstrap(values, groups, n=10000, seed=0):
+    """{group: (mean, low, high)} with 95% intervals from resampling items within each group.
+
+    "ALL" is the mean over groups. For two lenses on the same items, pass the per-item differences:
+    an interval that excludes 0 means the difference is larger than the noise from the choice of items."""
+    g = torch.Generator().manual_seed(seed)
+    values, out, draws = torch.tensor(values, dtype=torch.double), {}, []
+    for name in sorted(set(groups)):
+        v = values[[i for i, x in enumerate(groups) if x == name]]
+        d = v[torch.randint(len(v), (n, len(v)), generator=g)].mean(1)
+        draws.append(d)
+        out[name] = (v.mean(), d)
+    out["ALL"] = (torch.stack([m for m, _ in out.values()]).mean(), torch.stack(draws).mean(0))
+    q = torch.tensor([0.025, 0.975], dtype=torch.double)
+    return {k: (m.item(), *d.quantile(q).tolist()) for k, (m, d) in out.items()}
