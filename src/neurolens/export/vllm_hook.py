@@ -9,6 +9,8 @@ import json
 from pathlib import Path
 import torch
 
+from neurolens.findings import Ablation, HeadScores, Steering
+
 TARGET = "IBM/vLLM-Hook v1.0.2"
 METHODS = ("add_vector", "adjust_rs")
 POSITIONS = ("all_tokens", "last_token")
@@ -79,3 +81,74 @@ def export_steering(out_dir, name, model_id, direction, sites, method="add_vecto
     cfg_path = out_dir / f"{name}.json"
     cfg_path.write_text(json.dumps(config, indent=4))
     return cfg_path
+
+_WRITERS = {}
+
+def writes(kind):
+    """Register the function that exports findings of type `kind`."""
+    def register(f):
+        _WRITERS[kind] = f
+        return f
+    return register
+
+def export(finding, out_dir, name, h, provenance=None, **options):
+    """Write the vLLM-Hook files for a finding and return the config path.
+
+    The finding's type picks the writer: Steering, Ablation or HeadScores (from head_dla, head_atp, ...).
+    options go to that writer; h is the Harness the finding came from.
+    """
+    for kind in type(finding).__mro__:
+        if kind in _WRITERS:
+            return _WRITERS[kind](finding, out_dir, name, h, provenance or {}, **options)
+    raise TypeError(f"can't export a {type(finding).__name__}; wrap it in one of: "
+                    f"{', '.join(sorted(k.__name__ for k in _WRITERS))} (neurolens.findings)")
+
+def _model_id(h):
+    return getattr(h.model.config, "_name_or_path", "") or "unknown"
+
+def _check_direction(h, direction, sites):
+    """MIA silently skips layers the model doesn't have, so refuse them here."""
+    if torch.as_tensor(direction).numel() != h.hidden:
+        raise ValueError(f"the direction has {torch.as_tensor(direction).numel()} values, the model {h.hidden}")
+    if not sites:
+        raise ValueError("no sites to steer")
+    for layer in _layers(sites):
+        if not 0 <= layer < h.n_layers:
+            raise ValueError(f"layer {layer} is not in 0..{h.n_layers - 1}")
+
+@writes(Steering)
+def _steering(f, out_dir, name, h, provenance, positions="all_tokens", phase="both"):
+    _check_direction(h, f.vector, [f.site])
+    return export_steering(out_dir, name, _model_id(h), f.vector, [f.site], coefficient=f.alpha,
+                           positions=positions, phase=phase, provenance={"kind": "steering", **provenance})
+
+@writes(Ablation)
+def _ablation(f, out_dir, name, h, provenance, positions="all_tokens", phase="both"):
+    """adjust_rs moves the projection on the direction to avg_proj; 0 removes it."""
+    _check_direction(h, f.direction, f.sites)
+    return export_steering(out_dir, name, _model_id(h), f.direction, f.sites, method="adjust_rs", avg_proj=0.0,
+                           positions=positions, phase=phase, provenance={"kind": "ablation", **provenance})
+
+@writes(HeadScores)
+def _heads(f, out_dir, name, h, provenance, k=10, mode="last_token"):
+    """The k strongest heads as Q/K capture targets, their scores next to them in model_info."""
+    if mode not in POSITIONS:
+        raise ValueError(f"mode in {POSITIONS}")
+    top = f.top(k)
+    if not top:
+        raise ValueError("no heads to export")
+    n_heads = h.model.config.num_attention_heads
+    for layer, head, _ in top:
+        if not (0 <= layer < h.n_layers and 0 <= head < n_heads):
+            raise ValueError(f"head {(layer, head)} is not in the model ({h.n_layers} layers, {n_heads} heads)")
+    config = {"model_info": {"name": name, "model_id": _model_id(h),
+                             "note": "Exported by NeuroLens. MIA ignores model_info.",
+                             "neurolens": {"target": TARGET, "kind": "heads",
+                                           "scores": [[l, i, s] for l, i, s in top], **provenance}},
+              "params": {"important_heads": [[l, i] for l, i, _ in top]},
+              "hookq": {"hookq_mode": mode}}
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    path = out_dir / f"{name}.json"
+    path.write_text(json.dumps(config, indent=4))
+    return path

@@ -3,6 +3,7 @@
 from operator import attrgetter
 import torch 
 
+from neurolens.findings import HeadScores
 
 def _o_proj(h, layer): 
     a = h.adapter
@@ -82,7 +83,7 @@ def head_dla(h, prompt, target, baseline=None, layers=None, pos=-1):
     taps = [(l, "attn_z") for l in layers] + [(h.n_layers - 1, "resid_post")]
     _, acts = h.run(prompt, taps=taps)
     d = _logit_dir(h, acts, target, baseline, pos)
-    out = {}
+    out = HeadScores()
     for l in layers:
         z = acts[(l, "attn_z")][0,:, pos].float()
         proj = _o_proj(h, l)
@@ -105,10 +106,10 @@ def head_atp(h, clean, corrupt, metric, layers=None):
     _, clean_acts, grads = h.run_with_grad(clean, S, metric)
     if clean_acts[S[0]].shape != corrupt_acts[S[0]].shape: 
         raise ValueError("clean and corrupt prompts must have the same number of tokens")
-    return {
+    return HeadScores({
         l: ((corrupt_acts[s] - clean_acts[s])[0].float() * grads[s][0].float()).sum((1, 2))
         for (l, _), s in zip(S, S)
-    }
+    })
 
 def head_atp_qk(h, clean, corrupt, metric, layers=None):
     """AtP* QK fix: {(layer, "q"|"k"): (heads,)} estimated effect of patching each head's
@@ -156,4 +157,4 @@ def head_atp_graddrop(h, clean, corrupt, metric, layers=None, per_layer=False):
         for l, s in zip(layers, S):
             est[l].append(((noise[s] - c[s])[0].float() * g[s][0].float()).sum((1, 2)))
     est = {l: torch.stack(v) for l, v in est.items()}            # (L, heads)
-    return est if per_layer else {l: v.abs().sum(0) / (L - 1) for l, v in est.items()}
+    return est if per_layer else HeadScores({l: v.abs().sum(0) / (L - 1) for l, v in est.items()})
