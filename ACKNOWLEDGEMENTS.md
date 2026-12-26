@@ -43,7 +43,7 @@ no code was copied from them unless stated.
 
 ## Software
 - **vLLM-Hook** (IBM, https://github.com/IBM/vLLM-Hook): the export targets its public
-  steering-config format (v1.0.2 docs and steer worker). NeuroLens does not depend on it.
+  config formats (v1.0.2: steering, attention and hidden-state capture). NeuroLens does not depend on it.
 - **PyTorch** (`torch.export`, FX, `torch.compile`) and **Hugging Face Transformers**.
 - **nnsight**: used during development as an independent reference; not a runtime dependency.
 
