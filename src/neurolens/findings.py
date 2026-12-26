@@ -24,4 +24,35 @@ class Ablation:
     direction: torch.Tensor
     sites: list
 
-    
+
+
+@dataclass
+class Lens:
+    """Read resid_post as words: unembed(norm(A x + b)) with one (A, b) per layer; None = identity / zero."""
+    maps: dict
+
+    @classmethod
+    def logit(cls, layers):
+        return cls({l: (None, None) for l in layers})
+
+    @classmethod
+    def jacobian(cls, J):
+        """From {layer: J}: a J-lens, an R-lens, or a J++ lens after `combine`."""
+        return cls({l: (m, None) for l, m in J.items()})
+
+    @classmethod
+    def tuned(cls, lens):
+        """From a trained TunedLens."""
+        out = {}
+        for l in lens.layers:
+            t = lens.translators[str(l)]
+            out[l] = (t.weight.detach() + torch.eye(len(t.bias), device=t.bias.device), t.bias.detach())
+        return cls(out)
+
+
+@dataclass
+class ProbeAt:
+    """A trained Probe and the site its activations came from; labels name its classes."""
+    probe: object
+    site: tuple
+    labels: list | None = None

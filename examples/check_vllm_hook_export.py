@@ -6,7 +6,8 @@ Run from a vLLM-Hook checkout with NeuroLens and vLLM installed, one kind at a t
     python path/to/check_vllm_hook_export.py steer      # also: ablate, heads
 
 steer and ablate compare greedy continuations token by token; heads compares the attention
-of the exported heads. Both sides run in float32.
+of the exported heads; lens and probe compare probabilities. Both sides run in float32.
+lens uses the logit lens, or a J-lens / J++ lens saved with save_jlens if you pass --jlens.
 """
 import argparse
 from pathlib import Path
@@ -22,10 +23,12 @@ def in_neurolens(args):
 
     from neurolens.core.runtime import Harness
     from neurolens.export import export
-    from neurolens.findings import Ablation, Steering
+    from neurolens.findings import Ablation, Lens, ProbeAt, Steering
     from neurolens.methods.heads import attention_pattern, head_dla
+    from neurolens.methods.jlens import jlens_decode, load_jlens
+    from neurolens.methods.lenses import logit_lens
+    from neurolens.methods.probes import train_probe
     from neurolens.write.steer import diff_of_means
-
     tok = AutoTokenizer.from_pretrained(args.model)
     h = Harness(AutoModelForCausalLM.from_pretrained(args.model, dtype=torch.float32).eval(), tok)
     out = Path(args.out).resolve()
@@ -37,8 +40,22 @@ def in_neurolens(args):
         pattern = attention_pattern(h, args.prompt, sorted({l for l, _, _ in top}))
         return export(scores, out, args.kind, h, k=args.k), {(l, i): pattern[l][i, -1] for l, i, _ in top}
 
+    if args.kind == "lens":
+        J = load_jlens(args.jlens) if args.jlens else None
+        layers = sorted(J) if J else [h.n_layers // 2, 3 * h.n_layers // 4, h.n_layers - 1]
+        lens = Lens.jacobian(J) if J else Lens.logit(layers)
+        logits = jlens_decode(h, J, args.prompt) if J else logit_lens(h, args.prompt, layers)[1]
+        return export(lens, out, args.kind, h), {l: x[0].softmax(-1) for l, x in logits.items()}
+
     site = (h.n_layers // 2, "resid_post")
+    if args.kind == "probe":
+        last = lambda p: h.run(p, taps=[site])[1][site][0, -1]
+        probe = train_probe(torch.stack([last(p) for p in NEG + POS]), torch.tensor([0] * len(NEG) + [1] * len(POS)))
+        cfg = export(ProbeAt(probe, site, ["negative", "positive"]), out, args.kind, h)
+        return cfg, probe.logits(last(args.prompt)).softmax(-1)
+    
     v = diff_of_means(h, POS, NEG, site)
+
     if args.kind == "steer":
         finding, edit = Steering(v, site, args.alpha), {"adds": {site: (args.alpha * v, None)}}
     else:
@@ -50,6 +67,31 @@ def in_neurolens(args):
         ids = torch.cat([ids, h.run(ids, **edit)[0][0, -1:].argmax(-1)])
     return export(finding, out, args.kind, h), ids[n:].tolist()
 
+def read_in_vllm_hook(args, cfg):
+    """Capture hidden states and read them with the NeuroLens analyzer."""
+    import neurolens.export.mia  # noqa: F401  (registers the analyzer "neurolens")
+    from mia import MiaLLM
+    from vllm import SamplingParams
+
+    llm = MiaLLM(model=args.model, worker_name="capture_hs", analyzer_name="neurolens", config_file=str(cfg),
+                 enforce_eager=True, dtype="float32", max_model_len=512, gpu_memory_utilization=0.7)
+    out = llm.generate(args.prompt, SamplingParams(temperature=0.0, max_tokens=1))[0]
+    return llm.analyze(analyzer_spec={"config": str(cfg), "k": args.k}, probes=out.probes), llm.llm.get_tokenizer()
+
+
+def compare_reading(args, ours, got, tok):
+    if args.kind == "probe":
+        probs = got["probe"]["probs"][0]
+        print("\n" + ", ".join(f"{n}: {p:.3f}" for n, p in zip(got["probe"]["labels"], probs.tolist())))
+        return (probs - ours.cpu()).abs().max().item()
+    assert ours.keys() == got["lens"].keys(), (sorted(ours), sorted(got["lens"]))
+    worst = 0.0
+    for l, p in ours.items():
+        ids, probs = got["lens"][l]["ids"][0], got["lens"][l]["probs"][0]
+        print(f"layer {l:2d}: {[tok.decode([i]) for i in ids.tolist()]}")
+        p = p.float().cpu()
+        worst = max(worst, (p[ids] - probs).abs().max().item(), (p.topk(len(ids)).values - probs).abs().max().item())
+    return worst
 
 def in_vllm_hook(args, cfg):
     from mia import MiaLLM
@@ -72,16 +114,23 @@ def in_vllm_hook(args, cfg):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("kind", choices=["steer", "ablate", "heads"])
+    p.add_argument("kind", choices=["steer", "ablate", "heads", "lens", "probe"])
     p.add_argument("--model", default="Qwen/Qwen2.5-0.5B-Instruct")
     p.add_argument("--prompt", default="I went to the new restaurant last night and")
     p.add_argument("--alpha", type=float, default=2.0)
     p.add_argument("--k", type=int, default=5)
+    p.add_argument("--jlens", help="a lens saved with save_jlens; default: the logit lens")
     p.add_argument("--max-tokens", type=int, default=20)
     p.add_argument("--out", default="export")
     args = p.parse_args()
 
     cfg, ours = in_neurolens(args)
+    
+    if args.kind in ("lens", "probe"):
+        worst = compare_reading(args, ours, *read_in_vllm_hook(args, cfg))
+        print(f"largest probability difference: {worst:.1e}\nmatch: {worst < 5e-3}")
+        return
+    
     theirs = in_vllm_hook(args, cfg)
     if args.kind == "heads":
         assert ours.keys() == theirs.keys(), (sorted(ours), sorted(theirs))

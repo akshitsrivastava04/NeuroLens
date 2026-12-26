@@ -6,7 +6,7 @@ All default to Qwen2.5-0.5B-Instruct (ungated; ~1 GB download).
 | Script | What it shows | Runtime |
 |---|---|---|
 | [`probe_to_vllm_hook.py`](probe_to_vllm_hook.py) | Find a steering direction, export it, serve it in vLLM-Hook; `--compare --fp32` checks the outputs match token for token | ~2 min, GPU + vLLM-Hook |
-| [`check_vllm_hook_export.py`](check_vllm_hook_export.py) | Export a steering vector, a directional ablation or the top attention heads, serve them in vLLM-Hook, and check they do the same there | ~2 min each, GPU + vLLM-Hook |
+| [`check_vllm_hook_export.py`](check_vllm_hook_export.py) | Export a steering vector, a directional ablation, the top attention heads, a lens or a probe, serve them in vLLM-Hook, and check they do the same there | ~2 min each, GPU + vLLM-Hook |
 | [`causal_trace.py`](causal_trace.py) | Causal tracing (ROME): which layers and tokens carry a fact | ~3 min GPU, longer on CPU |
 | [`jpp_lens_eval.py`](jpp_lens_eval.py) | Fit J++ lenses and compare them with the logit lens, J-lens and R-lens on the J-lens readout evals: held-out scores for every item, with 95% intervals (needs jpp_lens eval data, `pip install neurolens-interp[examples]`) | a few hours on a laptop GPU; resumes after an interruption |
 ## probe_to_vllm_hook.py
