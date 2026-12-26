@@ -106,16 +106,20 @@ attention output, shape `(1, heads, T, head_dim)`); patch a single head with
 
 ## ▚ Results so far
 
-**J++ vs J-lens** on Qwen2.5-0.5B-Instruct, J-lens readout evaluations (345 items, 6 tasks),
-any-layer pass@10, 5 seeds:
+**J++ vs J-lens** on Qwen2.5-0.5B-Instruct, J-lens readout evaluations: the 345 items the model
+answers correctly, 6 tasks, 3 seeds. Every item is scored on held-out data (5 folds); a hit is a
+top-10 rank at any layer. Mean over tasks:
 
-| | logit | J-lens | R-lens | **J++** |
-|---|---|---|---|---|
-| macro pass@10 | 0.17 ± 0.01 | 0.35 ± 0.01 | 0.35 ± 0.02 | **0.42 ± 0.03** |
+| | logit | J-lens | R-lens | J++ (no LRP) | **J++** |
+|---|---|---|---|---|---|
+| pass@10 | 0.17 | 0.35 | 0.35 | 0.41 | **0.43** |
+| pass@100 | 0.35 | 0.58 | 0.53 | **0.62** | 0.60 |
 
-J++ beats the J-lens by **+0.07 ± 0.02 (5/5 seeds)**. A 2×2 ablation attributes the gain to
-expert routing; LRP adds about +0.02 only in combination with experts. One small model,
-about 10 test items per task: read these as preliminary.
+J++ beats the J-lens by **+0.089 pass@10** (95% interval over items: +0.062 to +0.119). The gain comes
+from two tasks, order-of-operations (+0.32) and typo correction (+0.14); no difference was detected on
+the other four, or overall at pass@100. LRP adds +0.025 at pass@10 and costs 0.022 at pass@100. One small
+model, with only 13 multihop and 15 multilingual items. Reproduce with
+[`examples/jpp_lens_eval.py`](examples/jpp_lens_eval.py).
 
 **Tuned lens**, same model: held-out KL to the final output is lower than the logit lens at
 **23/23 layers** (e.g. layer 0: 12.7 → 4.3 nats).
