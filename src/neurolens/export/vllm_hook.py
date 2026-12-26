@@ -4,14 +4,17 @@ Built from public IBM/vLLM-Hook v1.0.2: docs/configs.md and mia/workers/steer_wo
 MIA `optimal_layer = N` steers the output of decoder block N = NeuroLens (N, "resid_post").
 """
 
+import dataclasses
 import hashlib
 import json
+import math
+
 from pathlib import Path
 import torch
 
 from safetensors.torch import save_file
 
-from neurolens.findings import Ablation, HeadScores, Lens, ProbeAt, Steering
+from neurolens.findings import Ablation, HeadScores, LayerScores, Lens, ProbeAt, Report, Steering
 
 TARGET = "IBM/vLLM-Hook v1.0.2"
 METHODS = ("add_vector", "adjust_rs")
@@ -97,7 +100,9 @@ def export(finding, out_dir, name, h, provenance=None, **options):
     """Write the vLLM-Hook files for a finding and return the config path.
 
     The finding's type picks the writer: Steering, Ablation, HeadScores (from head_dla, head_atp, ...),
-    Lens or ProbeAt. Lenses and probes need neurolens.export.mia on the vLLM-Hook side.
+    Lens, ProbeAt, LayerScores or Report. Lenses and probes need neurolens.export.mia on the vLLM-Hook
+    side; a Report is a plain JSON file, not a vLLM-Hook config.
+    options go to that writer; h is the Harness the finding came from.
     """
     for kind in type(finding).__mro__:
         if kind in _WRITERS:
@@ -167,7 +172,7 @@ def _compact(t):
     return half if torch.equal(half.to(t.dtype), t) else t.clone()
 
 def _write_reader(out_dir, name, h, layers, mode, kind, tensors, spec, provenance):
-    """Config + weights for the NeuroLens analyzer: which hidden states to capture and how to read them."""
+    """Config + tensors: which hidden states to capture, and what NeuroLens knows about them."""
     if mode not in POSITIONS:
         raise ValueError(f"mode in {POSITIONS}")
     for layer in layers:
@@ -224,3 +229,55 @@ def _probe(f, out_dir, name, h, provenance, mode="last_token"):
         raise ValueError(f"{len(labels)} labels for {len(b)} classes")
     return _write_reader(out_dir, name, h, [layer], mode, "probe", {f"A.{layer}": W, f"b.{layer}": b},
                          {"labels": labels}, provenance)
+
+
+def _label(key):
+    """(3, "mlp_out") -> "3.mlp_out"; an edge -> "0.embed->3.mlp_in"."""
+    if isinstance(key, tuple):
+        return ("->" if isinstance(key[0], tuple) else ".").join(_label(x) for x in key)
+    return str(key)
+
+@writes(LayerScores)
+def _layer_scores(f, out_dir, name, h, provenance, k=10, mode="last_token"):
+    """Capture the output of every block that holds one of the k strongest scores; all scores go along."""
+    top = f.top(k)
+    if not top:
+        raise ValueError("no scores inside a layer")
+    layers = sorted({l for key, _, _ in top for l in f.layers_of(key)})
+    return _write_reader(out_dir, name, h, layers, mode, "layers",
+                         {_label(key): torch.as_tensor(s).float() for key, s in f.scores.items()},
+                         {"top": [[_label(key), index, s] for key, index, s in top]}, provenance)
+
+def _plain(x, max_values):
+    """x with only what JSON can hold; NaN and infinity become null, oversized tensors their shape."""
+    if torch.is_tensor(x):
+        if x.numel() > max_values:
+            return {"omitted": f"{x.numel()} values", "shape": list(x.shape)}
+        return _plain(x.tolist(), max_values)
+    if dataclasses.is_dataclass(x):
+        x = {f.name: getattr(x, f.name) for f in dataclasses.fields(x)}
+    if isinstance(x, dict):
+        return {_label(key): _plain(v, max_values) for key, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_plain(v, max_values) for v in x]
+    if isinstance(x, float) and not math.isfinite(x):
+        return None
+    if x is None or isinstance(x, (bool, int, float, str)):
+        return x
+    raise TypeError(f"a report can't hold a {type(x).__name__}")
+
+@writes(Report)
+def _report(f, out_dir, name, h, provenance, max_values=10_000):
+    """The result as JSON, with the prompt's tokens so per-token scores can be read back."""
+    report = {"model_info": {"name": name, "model_id": _model_id(h),
+                             "note": "A NeuroLens report, not a vLLM-Hook config.",
+                             "neurolens": {"kind": "report", "method": f.method, **provenance}},
+              "result": _plain(f.result, max_values)}
+    if f.prompt is not None:
+        report["tokens"] = [h.tok.decode([i]) for i in h._encode(f.prompt)[0][0].tolist()]
+    text = json.dumps(report, indent=4, allow_nan=False)
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    path = out_dir / f"{name}.json"
+    path.write_text(text)
+    return path

@@ -45,6 +45,10 @@ class NeuroLensAnalyzer:
         if not analyzer_spec or "config" not in analyzer_spec:
             raise ValueError('analyzer_spec needs {"config": path of the exported json}')
         spec, w = self._load(analyzer_spec["config"])
+
+        if spec["kind"] not in ("lens", "probe"):
+            raise ValueError(f"nothing to read with a {spec['kind']!r} export; use vLLM-Hook's hidden_states analyzer")
+        
         if probes is None:
             from mia.artifacts import load_and_merge_hs_cache
             probes = load_and_merge_hs_cache(self.hook_dir, run_id)
