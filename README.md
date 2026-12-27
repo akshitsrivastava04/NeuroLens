@@ -102,7 +102,7 @@ attention output, shape `(1, heads, T, head_dim)`); patch a single head with
 | Direct logit attribution (per layer, head and neuron), max-activating examples | Zero / mean / resample ablation | Edge attribution patching (EAP) | Tuned lens | Direction check vs random baseline |
 | Linear probes, control tasks (selectivity), pretrained transcoders | Steering (diff of means) | Gradient × input, saliency, integrated gradients | J-lens (Jacobian) | vLLM-Hook export (steering, ablation, heads, lenses, probes, layer scores), JSON reports |
 | Causal tracing (ROME) | Directional ablation, in-graph | Jacobians, LRP rules | J++ (routed experts) | Steering side effects vs random vector |
-| Attention patterns, per-head outputs | Per-head and per-neuron patching (`head_mask`, `neuron_mask`) | | Patchscopes | Transcoder quality (loss recovered) |
+| Attention patterns with an HTML viewer, per-head outputs | Per-head and per-neuron patching (`head_mask`, `neuron_mask`) | | Patchscopes | Transcoder quality (loss recovered) |
 
 ## ▚ Results so far
 
@@ -117,11 +117,23 @@ top-10 rank at any layer. Mean over tasks:
 
 J++ beats the J-lens by **+0.089 pass@10** (95% interval over items: +0.062 to +0.119). The gain comes
 from two tasks, order-of-operations (+0.32) and typo correction (+0.14); no difference was detected on
-the other four, or overall at pass@100. LRP adds +0.025 at pass@10 and costs 0.022 at pass@100. One small
-model, with only 13 multihop and 15 multilingual items. Reproduce with
-[`examples/jpp_lens_eval.py`](examples/jpp_lens_eval.py).
+the other four, or overall at pass@100. LRP adds +0.025 at pass@10 and costs 0.022 at pass@100.
+Only 13 multihop and 15 multilingual items.
 
-**Tuned lens**, same model: held-out KL to the final output is lower than the logit lens at
+**On Llama-3.2-1B-Instruct:** 353 items, 2 seeds, same setup:
+
+| | logit | J-lens | R-lens | J++ (no LRP) | **J++** |
+|---|---|---|---|---|---|
+| pass@10 | 0.39 | 0.46 | 0.44 | 0.48 | **0.49** |
+| pass@100 | 0.53 | 0.62 | 0.65 | **0.70** | **0.70** |
+
+J++ beats the J-lens by **+0.076 pass@100** (+0.045 to +0.109), with gains on multihop, association,
+multilingual and poetry, and by +0.032 pass@10 (+0.003 to +0.061), mostly from typo correction, where the
+plain logit lens is as good. It also beats the R-lens on both. LRP makes no measurable difference here, and
+Qwen's order-of-operations gain does not carry over. Only 17 to 23 items in each of multihop, multilingual
+and order-of-operations. Reproduce both with [`examples/jpp_lens_eval.py`](examples/jpp_lens_eval.py).
+
+**Tuned lens** on Qwen2.5-0.5B-Instruct: held-out KL to the final output is lower than the logit lens at
 **23/23 layers** (e.g. layer 0: 12.7 → 4.3 nats).
 
 **vLLM-Hook export:** a steering vector found in NeuroLens and served by vLLM-Hook's steer

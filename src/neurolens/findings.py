@@ -95,10 +95,11 @@ class LayerScores:
         found = []
         for key, s in self.scores.items():
             if self.layers_of(key):
-                flat = torch.as_tensor(s).detach().float().cpu()
-                best = flat.flatten().abs().topk(min(k, flat.numel())).indices
-                found += [(key, [int(i) for i in torch.unravel_index(b, flat.shape)], flat.flatten()[b].item())
-                          for b in best]
+                s = torch.as_tensor(s).detach().float().cpu()
+                flat = s.flatten()
+                tested = flat.isfinite().nonzero()[:, 0]          
+                best = tested[flat[tested].abs().topk(min(k, len(tested))).indices]
+                found += [(key, [int(i) for i in torch.unravel_index(b, s.shape)], flat[b].item()) for b in best]
         return sorted(found, key=lambda f: abs(f[2]), reverse=True)[:k]
 
 
