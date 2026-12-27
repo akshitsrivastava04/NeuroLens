@@ -18,6 +18,9 @@ from neurolens.methods.dla import direct_logit_attribution, logit_diff_attributi
 from neurolens.methods.heads import attention_pattern, head_atp_qk
 from neurolens.methods.neurons import max_activating, neuron_dla
 from neurolens.methods.patchscopes import patchscope
+from neurolens.methods.probes import selectivity
+from neurolens.methods.transcoders import Transcoder, transcoder_quality
+from neurolens.validate.causal import direction_check, exact_patching
 from neurolens.validate.steering import side_effects
 
 PROMPT = "The Eiffel Tower is in the city of"
@@ -115,6 +118,34 @@ def test_reports_hold_the_same_numbers(lm, tmp_path):
     v = torch.randn(h.hidden, generator=torch.Generator().manual_seed(0)).to(h.device)
     assert read("side_effects", side_effects(h, [PROMPT], (1, "resid_post"), v, n_random=1))["result"]
 
+def test_validation_results_export(lm, tmp_path):
+    """Exact patching, direction check, selectivity and transcoder quality."""
+    tok, model = lm
+    h = Harness(model, tok)
+    metric, (clean, corrupt), site = logit_diff(5, 9), _pair(tok), (1, "resid_post")
+    r = exact_patching(h, clean, corrupt, [site], metric, positions=[1, len(clean) - 1])
+    top = json.loads(export(LayerScores(r), tmp_path, "exact", h).read_text())["neurolens"]["top"]
+    assert sorted(t[1] for t in top) == [[1], [len(clean) - 1]]          # untested positions (NaN) stay out
+    assert all(t[2] == pytest.approx(r[site][t[1][0]].item()) for t in top)
+
+    def read(method, r):
+        return json.loads(export(Report(method, r), tmp_path, "r", h).read_text())["result"]
+
+    g = torch.Generator().manual_seed(0)
+    d = torch.randn(h.hidden, generator=g)
+    r = direction_check(h, [PROMPT], site, d, metric, n_random=3)
+    assert read("direction_check", r) == {"effect": r.effect, "baseline_mean": r.baseline_mean,
+                                          "baseline_std": r.baseline_std, "z": r.z, "passed": r.passed}
+    x, y = torch.randn(40, 8, generator=g), torch.arange(40) % 2
+    r = selectivity(x, y, torch.arange(40) % 10)
+    assert read("selectivity", r) == r
+    tc = Transcoder(1, torch.randn(h.hidden, 5, generator=g), torch.randn(5, h.hidden, generator=g) * 0.05,
+                    torch.zeros(5), torch.zeros(h.hidden))
+    for name in ("W_enc", "W_dec", "b_enc", "b_dec"):
+        setattr(tc, name, getattr(tc, name).to(h.device))
+    r = transcoder_quality(h, tc, [PROMPT])
+    assert read("transcoder_quality", r) == r
+    
 
 def test_refuses_bad_scores(lm, tmp_path):
     tok, model = lm
