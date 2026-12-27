@@ -38,3 +38,4 @@ MoE MLPs need changes beyond names: site detection, receivers, and readout. Open
 3. Run the full suite on it: `NEUROLENS_MODELS=<repo/model> pytest -q`. The parity test
    (`tests/parity/`) must pass: harness logits equal stock HF logits.
 4. Update the "Supported models" table in the README.
+5. Run `python scripts/parity_report.py <repo/model>` and commit the updated `docs/parity.json` and `docs/parity.md`.

@@ -39,7 +39,7 @@ def _pattern(q, k, scale=None, softcap=None):
 def attention_pattern(h, prompt, layers=None):
     """{layer: (heads, T, T)} attention weights from tapped q, k (causal; the model's own score scale and soft-cap).
     Matches the fused kernel for full causal attention; sliding-window models differ only
-    beyond their window length."""
+    beyond their window length (known limit, fix planned for v0.3)."""
 
     layers = list(range(h.n_layers)) if layers is None else list(layers)
     taps = [(l, s) for l in layers for s in ("attn_q", "attn_k")]
