@@ -1,0 +1,194 @@
+{
+ "openai-community/gpt2": {
+  "errors": {
+   "forward": {
+    "eager": 0.0,
+    "compiled": 9.241655334335519e-07
+   },
+   "activation": {
+    "eager": 0.0,
+    "compiled": 3.6601850297302008e-06
+   },
+   "gradient": {
+    "eager": 0.0,
+    "compiled": 4.519473350228509e-06
+   },
+   "patching": {
+    "eager": 0.0,
+    "compiled": 4.685380758928659e-07
+   },
+   "ablation": {
+    "eager": 0.0,
+    "compiled": 6.403336669791315e-07
+   },
+   "compilation": {
+    "compiled": 4.519473350228509e-06
+   }
+  },
+  "device": "CPU (x86_64)",
+  "torch": "2.13.0+cu130",
+  "transformers": "5.17.0",
+  "neurolens": "0.1.1",
+  "date": "2026-12-27"
+ },
+ "Locutusque/TinyMistral-248M": {
+  "errors": {
+   "forward": {
+    "eager": 0.0,
+    "compiled": 5.944375516264699e-07
+   },
+   "activation": {
+    "eager": 0.0,
+    "compiled": 1.0911429626503377e-06
+   },
+   "gradient": {
+    "eager": 0.0,
+    "compiled": 1.1532987400642014e-06
+   },
+   "patching": {
+    "eager": 0.0,
+    "compiled": 5.944375516264699e-07
+   },
+   "ablation": {
+    "eager": 0.0,
+    "compiled": 5.164438903193513e-07
+   },
+   "compilation": {
+    "compiled": 1.1532987400642014e-06
+   }
+  },
+  "device": "CPU (x86_64)",
+  "torch": "2.13.0+cu130",
+  "transformers": "5.17.0",
+  "neurolens": "0.1.1",
+  "date": "2026-12-27"
+ },
+ "google/gemma-3-270m": {
+  "errors": {
+   "forward": {
+    "eager": 0.0,
+    "compiled": 1.3669920235770405e-06
+   },
+   "activation": {
+    "eager": 0.0,
+    "compiled": 2.364458168813144e-06
+   },
+   "gradient": {
+    "eager": 0.0,
+    "compiled": 4.349514711066149e-06
+   },
+   "patching": {
+    "eager": 0.0,
+    "compiled": 1.1093125067418441e-06
+   },
+   "ablation": {
+    "eager": 0.0,
+    "compiled": 8.485260991619725e-07
+   },
+   "compilation": {
+    "compiled": 4.349514711066149e-06
+   }
+  },
+  "device": "CPU (x86_64)",
+  "torch": "2.13.0+cu130",
+  "transformers": "5.17.0",
+  "neurolens": "0.1.1",
+  "date": "2026-12-27"
+ },
+ "Qwen/Qwen2.5-0.5B-Instruct": {
+  "errors": {
+   "forward": {
+    "eager": 0.0,
+    "compiled": 5.022857294534333e-06
+   },
+   "activation": {
+    "eager": 0.0,
+    "compiled": 3.445831316639669e-05
+   },
+   "gradient": {
+    "eager": 0.0,
+    "compiled": 0.0001565899874549359
+   },
+   "patching": {
+    "eager": 0.0,
+    "compiled": 4.369053385744337e-06
+   },
+   "ablation": {
+    "eager": 0.0,
+    "compiled": 3.045309085791814e-06
+   },
+   "compilation": {
+    "compiled": 0.0001565899874549359
+   }
+  },
+  "device": "CPU (x86_64)",
+  "torch": "2.13.0+cu130",
+  "transformers": "5.17.0",
+  "neurolens": "0.1.1",
+  "date": "2026-12-27"
+ },
+ "Qwen/Qwen3-0.6B": {
+  "errors": {
+   "forward": {
+    "eager": 0.0,
+    "compiled": 2.225749312856351e-06
+   },
+   "activation": {
+    "eager": 0.0,
+    "compiled": 4.563071797747398e-06
+   },
+   "gradient": {
+    "eager": 0.0,
+    "compiled": 1.1645239283097908e-05
+   },
+   "patching": {
+    "eager": 0.0,
+    "compiled": 2.157194330720813e-06
+   },
+   "ablation": {
+    "eager": 0.0,
+    "compiled": 2.427902245472069e-06
+   },
+   "compilation": {
+    "compiled": 1.1645239283097908e-05
+   }
+  },
+  "device": "CPU (x86_64)",
+  "torch": "2.13.0+cu130",
+  "transformers": "5.17.0",
+  "neurolens": "0.1.1",
+  "date": "2026-12-27"
+ },
+ "meta-llama/Llama-3.2-1B-Instruct": {
+  "errors": {
+   "forward": {
+    "eager": 0.0,
+    "compiled": 9.011969837047218e-07
+   },
+   "activation": {
+    "eager": 0.0,
+    "compiled": 2.174501560148201e-06
+   },
+   "gradient": {
+    "eager": 0.0,
+    "compiled": 2.4737566945987055e-06
+   },
+   "patching": {
+    "eager": 0.0,
+    "compiled": 7.176196277214331e-07
+   },
+   "ablation": {
+    "eager": 0.0,
+    "compiled": 1.1959455150645226e-06
+   },
+   "compilation": {
+    "compiled": 2.4737566945987055e-06
+   }
+  },
+  "device": "CPU (x86_64)",
+  "torch": "2.13.0+cu130",
+  "transformers": "5.17.0",
+  "neurolens": "0.1.1",
+  "date": "2026-12-27"
+ }
+}

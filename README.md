@@ -150,7 +150,7 @@ See [`examples/probe_to_vllm_hook.py`](examples/probe_to_vllm_hook.py).
 | Qwen2 / Qwen2.5 | Qwen2.5-0.5B-Instruct | ✅ supported, CI |
 | Qwen3 (dense) | Qwen3-0.6B | ✅ supported, CI |
 | Llama 2 / 3.x and `llama`-type models | Llama-3.2-1B-Instruct, SmolLM2-1.7B | ✅ supported, CI |
-| Mistral | tiny random-weight model (structure and parity) | ✅ supported, CI |
+| Mistral | TinyMistral-248M; tiny random-weight model in CI | ✅ supported; `attention_pattern` and the QK scores are wrong for prompts longer than the attention window (fix planned for v0.3) |
 | GPT-2 | gpt2 (124M) | ✅ supported, CI (LRP included; J++ weight search needs an RMSNorm head) |
 | Gemma 3 (text) | gemma-3-270m | ✅ supported (LRP / J++ not available) |
 | Gemma 2 | gemma-2-2b | ✅ supported, load with `attn_implementation="eager"` (LRP / J++ not available) |
@@ -173,6 +173,7 @@ pytest -q            # parity vs stock HF, plus every method, on Qwen and Llama
 
 Every method is checked against an independent reference: stock HF forwards, autograd,
 finite differences, exact patching, or the published formula.
+Measured errors per model, eager and compiled: [parity report](docs/parity.md).
 
 <img src="assets/divider.svg" width="100%">
 
@@ -182,7 +183,7 @@ finite differences, exact patching, or the published formula.
 - **v0.2** — head-level sites, GPT-2 and Gemma adapters, integrated gradients, AtP\*,
   probe control tasks, J++ evaluation at larger scale.
 - **v0.3** — circuit extraction and faithfulness metrics, causal scrubbing, DAS,
-  attribution graphs.
+  attribution graphs; attention patterns beyond the window of sliding-window models.
 
 ## ▚ Acknowledgements and license
 
