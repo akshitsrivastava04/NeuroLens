@@ -1,4 +1,5 @@
 import torch
+from neurolens.utils.tokens import first_token
 from neurolens.core.runtime import Harness
 from neurolens.methods.jlens import jacobian_sums, jlens_decode, jlens_vector, save_jlens, load_jlens
 from neurolens.methods.lenses import logit_lens
@@ -41,7 +42,7 @@ def test_identity_J_decode_equals_logit_lens(lm):
 def test_identity_J_vector_is_unembedding_direction(lm):
     tok, model = lm
     h = Harness(model, tok)
-    token = tok.encode(" New", add_special_tokens=False)[0]
+    token = first_token(tok, " New")
     v = jlens_vector(h, torch.eye(h.hidden), token)
     u = model.lm_head.weight[token]
     assert abs(v.norm().item() - 1) < 1e-5

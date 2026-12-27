@@ -4,6 +4,7 @@ import argparse
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
+from neurolens.utils.tokens import first_token, token_texts
 from neurolens.core.runtime import Harness
 from neurolens.methods.heads import attention_pattern, head_dla
 from neurolens.viz import attention_html
@@ -21,11 +22,11 @@ def main():
 
     tok = AutoTokenizer.from_pretrained(args.model)
     h = Harness(AutoModelForCausalLM.from_pretrained(args.model, dtype=torch.float32).eval(), tok)
-    good, bad = (tok.encode(w, add_special_tokens=False)[0] for w in (args.good, args.bad))
+    good, bad = (first_token(tok, w) for w in (args.good, args.bad))
     top = head_dla(h, args.prompt, good, bad).top(args.k)
 
     pattern = attention_pattern(h, args.prompt, sorted({l for l, _, _ in top}))
-    tokens = [tok.decode([i]) for i in h._encode(args.prompt)[0][0].tolist()]
+    tokens = token_texts(tok, h._encode(args.prompt)[0][0].tolist())
     for l, i, score in top:
         last = pattern[l][i, -1]
         print(f"layer {l:2d} head {i:2d}: {score:+.2f} towards {args.good!r}, "

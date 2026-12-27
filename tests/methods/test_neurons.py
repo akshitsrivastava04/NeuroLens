@@ -1,6 +1,7 @@
 import pytest
 import torch
 
+from neurolens.utils.tokens import first_token
 from neurolens.core.runtime import Harness
 from neurolens.grad.attribution import logit_diff
 from neurolens.methods.heads import _logit_dir
@@ -68,7 +69,7 @@ def test_neuron_ablation_matches_hf(lm):
 def test_neuron_gradient_matches_hf(lm):
     tok, model = lm
     h = Harness(model, tok)
-    good, bad = (tok.encode(w, add_special_tokens=False)[0] for w in (" Paris", " London"))
+    good, bad = (first_token(tok, w) for w in (" Paris", " London"))
     metric = logit_diff(good, bad)
     site = (h.n_layers // 2, "mlp_act")
     _, _, grads = h.run_with_grad(PROMPT, [site], metric)
@@ -80,7 +81,7 @@ def test_neuron_gradient_matches_hf(lm):
 def test_neuron_dla_sums_to_mlp_out(lm):
     tok, model = lm
     h = Harness(model, tok)
-    good, bad = (tok.encode(w, add_special_tokens=False)[0] for w in (" Paris", " London"))
+    good, bad = (first_token(tok, w) for w in (" Paris", " London"))
     L = h.n_layers
     dla = neuron_dla(h, PROMPT, good, bad)
     _, acts = h.run(PROMPT, taps=[(l, "mlp_out") for l in range(L)])

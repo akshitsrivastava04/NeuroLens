@@ -15,6 +15,7 @@ import torch
 from safetensors.torch import save_file
 
 from neurolens.findings import Ablation, HeadScores, LayerScores, Lens, ProbeAt, Report, Steering
+from neurolens.utils.tokens import token_texts
 
 TARGET = "IBM/vLLM-Hook v1.0.2"
 METHODS = ("add_vector", "adjust_rs")
@@ -274,7 +275,7 @@ def _report(f, out_dir, name, h, provenance, max_values=10_000):
                              "neurolens": {"kind": "report", "method": f.method, **provenance}},
               "result": _plain(f.result, max_values)}
     if f.prompt is not None:
-        report["tokens"] = [h.tok.decode([i]) for i in h._encode(f.prompt)[0][0].tolist()]
+        report["tokens"] = token_texts(h.tok, h._encode(f.prompt)[0][0].tolist())
     text = json.dumps(report, indent=4, allow_nan=False)
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)

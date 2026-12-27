@@ -4,6 +4,7 @@ import argparse
 import torch 
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
+from neurolens.utils.tokens import first_token
 from neurolens.core.runtime import Harness
 from neurolens.methods.causal_trace import causal_trace
 
@@ -20,7 +21,7 @@ def check(h, samples):
         last = known = 0
         for subject, city in facts:
             prompt = f"The {subject} is in the city of"
-            answer = h.tok.encode(" " + city, add_special_tokens=False)[0]
+            answer = first_token(h.tok, " " + city)
             if h.run(prompt)[0][0, -1].argmax().item() != answer:
                 print(f"  {subject:24s} skipped: the model doesn't answer {city!r}")
                 continue
@@ -54,7 +55,7 @@ def main():
     if args.check:
         return check(h, args.samples)
   
-    answer = tok.encode(args.answer, add_special_tokens=False)[0]
+    answer = first_token(tok, args.answer)
 
     r = causal_trace(h, args.prompt, args.subject, answer, sites=("resid_post",), n_samples=args.samples)
     for s in ("mlp_out", "attn_out"):                      

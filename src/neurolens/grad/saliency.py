@@ -3,6 +3,7 @@ import heapq
 import warnings
 
 import torch
+from neurolens.utils.tokens import token_texts
 from neurolens.utils.progress import Progress
 
 EMBED = (0, "embed")
@@ -20,7 +21,7 @@ def input_attribution(h, prompt, metric):
 def label_tokens(tok, prompt, scores):
     """[(token_string, score), ...] in prompt order, for printing."""
     ids = tok(prompt)["input_ids"]
-    return [(tok.decode([i]), float(s)) for i, s in zip(ids, scores)]
+    return [(t, float(s)) for t, s in zip(token_texts(tok, ids), scores)]
 
 def _baseline(h, x, baseline):
     """The start of the path, shaped like prompt's embedding x: (1, T, hidden)"""

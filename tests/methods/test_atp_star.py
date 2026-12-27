@@ -1,5 +1,6 @@
 import torch
 
+from neurolens.utils.tokens import first_token
 from neurolens.core.runtime import Harness
 from neurolens.methods.heads import _pattern, head_atp_qk, head_atp, head_atp_graddrop, _attn_params, _pattern, head_atp_qk
 
@@ -8,8 +9,8 @@ CORRUPT = "When Mary and John went to the store, Mary gave a drink to"
 
 
 def _metric(tok):
-    t = tok.encode(" Mary", add_special_tokens=False)[0]
-    b = tok.encode(" John", add_special_tokens=False)[0]
+    t = first_token(tok, " Mary")
+    b = first_token(tok, " John")
     return lambda lg: lg[0, -1, t] - lg[0, -1, b]
 
 

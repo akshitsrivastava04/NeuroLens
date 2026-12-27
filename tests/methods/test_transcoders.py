@@ -4,6 +4,7 @@ import pytest
 import torch
 from safetensors.torch import save_file
 
+from neurolens.utils.tokens import first_token
 from neurolens.core.runtime import Harness
 from neurolens.methods.heads import _logit_dir
 from neurolens.methods.transcoders import (
@@ -84,7 +85,7 @@ def test_features_match_hf_input(lm, normed_input):
 def test_feature_dla_adds_up_to_mlp_out(lm):
     tok, model = lm
     h = Harness(model, tok)
-    good, bad = (tok.encode(w, add_special_tokens=False)[0] for w in (" Paris", " London"))
+    good, bad = (first_token(tok, w) for w in (" Paris", " London"))
     tc = _random(h, h.n_layers // 2)
     x, y, _ = _read_hf(h, tc.layer, PROMPT)
     _, last = h.run(PROMPT, taps=[(h.n_layers - 1, "resid_post")])

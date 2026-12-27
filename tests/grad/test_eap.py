@@ -1,5 +1,6 @@
 import torch
 
+from neurolens.utils.tokens import first_token
 from neurolens.core.runtime import Harness
 from neurolens.grad.attribution import logit_diff
 from neurolens.grad.eap import edge_attribution_patching, exact_edge_patching
@@ -9,7 +10,7 @@ CORRUPT = "When Mary and John went to the store, Mary gave a drink to"
 
 
 def _metric(tok):
-    good, bad = (tok.encode(w, add_special_tokens=False)[0] for w in (" Mary", " John"))
+    good, bad = (first_token(tok, w) for w in (" Mary", " John"))
     return logit_diff(good, bad)
 
 

@@ -1,4 +1,5 @@
 import torch
+from neurolens.utils.tokens import first_token
 from neurolens.adapters import get_adapter
 from neurolens.core.runtime import Harness
 from neurolens.grad.attribution import attribution_patching, logit_diff
@@ -6,7 +7,7 @@ from neurolens.grad.attribution import attribution_patching, logit_diff
 CLEAN, CORRUPT = "The Capital of India is", "The Capital of Spain is"
 
 def _id(tok, word):
-    return tok.encode(word, add_special_tokens=False)[0]
+    return first_token(tok, word)
 
 def test_site_grads_match_hf_autograd(lm):
     tok, model = lm 
