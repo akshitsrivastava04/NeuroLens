@@ -50,7 +50,8 @@ class Harness:
 
     def _program(self, taps, patch_sites, add_sites, ids, mask, lrp=None, proj_sites=()):
         if self._ep is None: 
-            self._ep = capture(self.model, ids, mask, dynamic_seq=True)
+            with torch.no_grad():        
+                self._ep = capture(self.model, ids, mask, dynamic_seq=True)
         key = (tuple(taps), tuple(patch_sites), tuple(add_sites), tuple(proj_sites), lrp)
         if key not in self._programs:
             gm = rewrite(self._ep, self.n_layers, taps=list(taps), patches=list(patch_sites), adds=list(add_sites), projects=list(proj_sites), lrp=lrp, adapter=self.adapter)

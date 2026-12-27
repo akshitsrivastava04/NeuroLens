@@ -5,7 +5,7 @@ import torch
 from torch.fx.graph import CodeGen
 
 from neurolens.core.lrp import apply_lrp, find_lrp_nodes
-from neurolens.core.sites import find_receivers, find_sites
+from neurolens.core.sites import _inside, _scope, find_receivers, find_sites
 
 
 
@@ -44,13 +44,17 @@ def rewrite(ep, n_layers, taps=(), patches=(), adds=(), projects=(), lrp=None, a
     new = torch.fx.Graph()
     new._codegen = CodeGen()
     env, patch_inputs, add_inputs, proj_inputs = {}, {}, {}, {}
-    tap_out = []
+    tap_out, fed_reads = [], {}
+
+    def read(n):
+        """What the node being copied reads in place of n: the fed cast inside its norm, else env[n]."""
+        return fed_reads[n] if n in fed_reads and _inside(node, _scope(n)) else env[n]
 
     for node in src.graph.nodes:
         if node.op == "output":
             orig = node.args[0]
             orig = list(orig) if isinstance(orig, (tuple, list)) else [orig]
-            tap_out = [env[t] for t in tap_nodes]
+            tap_out = [fed_reads.get(t, env[t]) for t in tap_nodes]
             new.output(tuple([env[n] for n in orig] + tap_out))
             continue
 
@@ -61,9 +65,16 @@ def rewrite(ep, n_layers, taps=(), patches=(), adds=(), projects=(), lrp=None, a
             res = node.args[0]
             fed = new.call_function(torch.ops.aten.add.Tensor,
                                     (env[res], add_inputs[edge_at[node]]))
-            env[node] = new.node_copy(node, lambda n: fed if n is res else env[n])
+            copy = new.node_copy(node, lambda n: fed if n is res else env[n])
+            if node.target == torch.ops.aten.to.dtype:
+                # In fp32 this cast returns the stream itself, and the skip connection reads it too:
+                # only the norm may see the add.
+                fed_reads[node] = copy
+                env[node] = new.node_copy(node, lambda n: env[n])
+            else:
+                env[node] = copy
         else:
-            env[node] = new.node_copy(node, lambda n: env[n])
+            env[node] = new.node_copy(node, read)
 
         if lrp_nodes is not None:
             env[node] = apply_lrp(new, node, env, lrp, lrp_nodes)
