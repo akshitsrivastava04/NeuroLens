@@ -3,6 +3,7 @@ import types
 import pytest
 import torch
 
+from neurolens.utils.tokens import first_token
 from neurolens.core.capture import capture
 from neurolens.core.lrp import RLENS, LrpRules, find_lrp_nodes
 from neurolens.core.runtime import Harness
@@ -81,7 +82,7 @@ def test_lrp_grads_match_patched_reference(lm, rules):
     h = Harness(model, tok)
     n = h.n_layers
     sites = [(0, "resid_post"), (n // 2, "resid_post")]
-    target = tok.encode(" New", add_special_tokens=False)[0]
+    target = first_token(tok, " New")
     metric = lambda logits: logits[0, -1, target]
 
     value, _, grads = h.run_with_grad(PROMPT, sites, metric, lrp=rules)   
@@ -107,7 +108,7 @@ def test_lrp_keeps_forward_but_changes_grads(lm):
     tok, model = lm
     h = Harness(model, tok)
     site = (h.n_layers // 2, "resid_post")
-    target = tok.encode(" New", add_special_tokens=False)[0]
+    target = first_token(tok, " New")
     metric = lambda logits: logits[0, -1, target]
 
     v0, _, g0 = h.run_with_grad(PROMPT, [site], metric)

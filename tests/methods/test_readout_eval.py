@@ -1,6 +1,7 @@
 import json
 import torch 
 import pytest 
+from neurolens.utils.tokens import first_token
 from neurolens.core.runtime import Harness
 from neurolens.methods.jpp_weights import ReadoutItem
 from neurolens.methods.lenses import logit_lens
@@ -87,7 +88,7 @@ def test_any_layer_is_at_least_best_single_layer(lm):
     tok, model = lm
     h = Harness(model, tok)
     layers = [h.n_layers // 3, 2 * h.n_layers // 3]
-    items = [ReadoutItem("The capital of India is", {"x": [tok.encode(" New", add_special_tokens=False)[0]]})]
+    items = [ReadoutItem("The capital of India is", {"x": [first_token(tok, " New")]})]
     lens = {l: torch.eye(h.hidden) for l in layers}
     per_layer = readout_pass(h, lens, items, k=10, filter_readout=False)
     assert readout_pass_any(h, lens, items, k=10, filter_readout=False) >= max(per_layer.values())

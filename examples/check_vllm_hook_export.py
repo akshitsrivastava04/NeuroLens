@@ -22,6 +22,7 @@ def in_neurolens(args):
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
+    from neurolens.utils.tokens import first_token
     from neurolens.core.runtime import Harness
     from neurolens.export import export
     from neurolens.findings import Ablation, LayerScores, Lens, ProbeAt, Steering
@@ -36,14 +37,14 @@ def in_neurolens(args):
     out = Path(args.out).resolve()
 
     if args.kind == "heads":
-        good, bad = (tok.encode(w, add_special_tokens=False)[0] for w in (" great", " terrible"))
+        good, bad = (first_token(tok, w) for w in (" great", " terrible"))
         scores = head_dla(h, args.prompt, good, bad)
         top = scores.top(args.k)
         pattern = attention_pattern(h, args.prompt, sorted({l for l, _, _ in top}))
         return export(scores, out, args.kind, h, k=args.k), {(l, i): pattern[l][i, -1] for l, i, _ in top}
 
     if args.kind == "layers":
-        good, bad = (tok.encode(w, add_special_tokens=False)[0] for w in (" great", " terrible"))
+        good, bad = (first_token(tok, w) for w in (" great", " terrible"))
         scores = LayerScores(logit_diff_attribution(direct_logit_attribution(h, args.prompt, [good, bad])))
         sites = [(l, "resid_post") for l in sorted({l for key, _, _ in scores.top(args.k) for l in scores.layers_of(key)})]
         acts = h.run(args.prompt, taps=sites)[1]

@@ -1,6 +1,7 @@
 from tests.conftest import uncap
 import torch
 
+from neurolens.utils.tokens import first_token
 from neurolens.core.runtime import Harness
 from neurolens.methods.heads import _logit_dir, head_dla
 
@@ -8,8 +9,8 @@ PROMPT = "The Eiffel Tower is in the city of"
 
 
 def _ids(tok):
-    t = tok.encode(" Paris", add_special_tokens=False)[0]
-    b = tok.encode(" London", add_special_tokens=False)[0]
+    t = first_token(tok, " Paris")
+    b = first_token(tok, " London")
     return t, b
 
 

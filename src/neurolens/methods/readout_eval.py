@@ -7,6 +7,7 @@ from pathlib import Path
 
 import torch
 
+from neurolens.utils.tokens import word_ids
 from neurolens.methods.jpp_weights import (ReadoutItem, build_pairs, exact_pass, expert_logits, hit_margins, macro_mean, readout_exclusion_mask, transports,)
 
 
@@ -29,7 +30,7 @@ def candidate_ids(tok, word):
     """Single-token ids for common spellings of `word` (' Paris', ' paris', 'Paris')."""
     ids = set()
     for v in {f" {word}", f" {word.lower()}", f" {word.capitalize()}", word}:
-        enc = tok.encode(v, add_special_tokens=False)
+        enc = word_ids(tok, v) if v[0] == " " else tok.encode(v, add_special_tokens=False)
         if len(enc) == 1:
             ids.add(enc[0])
     return sorted(ids)

@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 import torch
 
+from neurolens.utils.tokens import first_token
 from neurolens.adapters import get_adapter
 from neurolens.core.runtime import Harness
 from neurolens.grad.attribution import logit_diff
@@ -10,7 +11,7 @@ from neurolens.grad.saliency import EMBED, _baseline, input_attribution, integra
 PROMPT = "The Eiffel Tower is in the city of"
 
 def _metric(tok):
-    good, bad = (tok.encode(w, add_special_tokens=False)[0] for w in (" Paris", " London"))
+    good, bad = (first_token(tok, w) for w in (" Paris", " London"))
     return good, bad, logit_diff(good, bad)
 
 def test_matches_autograd_reference(lm):

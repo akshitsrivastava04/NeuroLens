@@ -1,5 +1,6 @@
 import math
 import torch
+from neurolens.utils.tokens import first_token
 from neurolens.core.runtime import Harness
 from neurolens.grad.attribution import attribution_patching, logit_diff
 from neurolens.validate.causal import (
@@ -12,8 +13,8 @@ CLEAN, CORRUPT = "The capital of India is", "The capital of Spain is"
 def _setup(lm):
     tok, model = lm 
     h = Harness(model, tok)
-    good = tok.encode(" New", add_special_tokens=False)[0]
-    bad = tok.encode(" Madrid", add_special_tokens=False)[0]
+    good = first_token(tok, " New")
+    bad = first_token(tok, " Madrid")
     return tok, h, logit_diff(good, bad)
 
 def test_exact_patching_zero_on_shared_prefix(lm):

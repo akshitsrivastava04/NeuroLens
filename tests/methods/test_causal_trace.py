@@ -1,5 +1,6 @@
 import torch
 
+from neurolens.utils.tokens import first_token
 from neurolens.adapters import get_adapter
 from neurolens.core.runtime import Harness
 from neurolens.methods.causal_trace import causal_trace, subject_positions
@@ -27,7 +28,7 @@ def test_trace_restores_exactly_at_final_state(lm):
     tok, model = lm
     h = Harness(model, tok)
     L = h.n_layers
-    answer = tok.encode(" Paris", add_special_tokens=False)[0]
+    answer = first_token(tok, " Paris")
     r = causal_trace(h, PROMPT, "Eiffel Tower", answer, sites=("resid_post",),
                      layers=[0, L - 1], n_samples=2)
     assert r["p_corrupt"] != r["p_clean"] 

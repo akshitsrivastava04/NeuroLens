@@ -1,6 +1,7 @@
 from tests.conftest import uncap
 import torch
 
+from neurolens.utils.tokens import first_token
 from neurolens.adapters import get_adapter
 from neurolens.core.runtime import Harness
 from neurolens.methods.dla import (COMPONENTS, direct_logit_attribution, logit_diff_attribution, top_components,)
@@ -9,7 +10,7 @@ PROMPT = "The Eiffel Tower is in the city of"
 
 
 def _tokens(tok):
-    return [tok.encode(w, add_special_tokens=False)[0] for w in (" Paris", " London")]
+    return [first_token(tok, w) for w in (" Paris", " London")]
 
 
 def test_components_sum_to_residual(lm):
