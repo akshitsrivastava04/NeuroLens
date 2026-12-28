@@ -222,5 +222,104 @@
   "transformers": "5.20.2",
   "neurolens": "0.1.1",
   "date": "2026-12-27"
+ },
+ "Qwen/Qwen2.5-0.5B-Instruct (bf16)": {
+  "errors": {
+   "forward": {
+    "eager": 0.0,
+    "compiled": 0.060546875
+   },
+   "activation": {
+    "eager": 0.0,
+    "compiled": 0.478515625
+   },
+   "gradient": {
+    "eager": 0.055908203125,
+    "compiled": 0.1708984375
+   },
+   "patching": {
+    "eager": 0.0,
+    "compiled": 0.0576171875
+   },
+   "ablation": {
+    "eager": 0.0,
+    "compiled": 0.05859375
+   },
+   "compilation": {
+    "compiled": 0.478515625
+   }
+  },
+  "dtype": "bfloat16",
+  "device": "CPU (x86_64)",
+  "torch": "2.13.0+cu130",
+  "transformers": "5.17.0",
+  "neurolens": "0.1.1",
+  "date": "2026-12-28"
+ },
+ "google/gemma-3-270m (bf16)": {
+  "errors": {
+   "forward": {
+    "eager": 0.0,
+    "compiled": 0.026611328125
+   },
+   "activation": {
+    "eager": 0.0,
+    "compiled": 0.03759765625
+   },
+   "gradient": {
+    "eager": 0.0167236328125,
+    "compiled": 0.050048828125
+   },
+   "patching": {
+    "eager": 0.0,
+    "compiled": 0.015869140625
+   },
+   "ablation": {
+    "eager": 0.0,
+    "compiled": 0.025390625
+   },
+   "compilation": {
+    "compiled": 0.04443359375
+   }
+  },
+  "dtype": "bfloat16",
+  "device": "CPU (x86_64)",
+  "torch": "2.13.0+cu130",
+  "transformers": "5.17.0",
+  "neurolens": "0.1.1",
+  "date": "2026-12-28"
+ },
+ "meta-llama/Llama-3.2-1B-Instruct (bf16)": {
+  "errors": {
+   "forward": {
+    "eager": 0.0,
+    "compiled": 0.010986328125
+   },
+   "activation": {
+    "eager": 0.0,
+    "compiled": 0.054931640625
+   },
+   "gradient": {
+    "eager": 0.0205078125,
+    "compiled": 0.06005859375
+   },
+   "patching": {
+    "eager": 0.0,
+    "compiled": 0.0120849609375
+   },
+   "ablation": {
+    "eager": 0.0,
+    "compiled": 0.01318359375
+   },
+   "compilation": {
+    "compiled": 0.06005859375
+   }
+  },
+  "dtype": "bfloat16",
+  "device": "CPU (x86_64)",
+  "torch": "2.13.0+cu130",
+  "transformers": "5.17.0",
+  "neurolens": "0.1.1",
+  "date": "2026-12-28"
  }
 }

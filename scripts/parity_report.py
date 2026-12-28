@@ -34,6 +34,10 @@ SITES = ("resid_post", "attn_out", "mlp_out")
 TEXT = ("The Eiffel Tower is in the city of Paris, and the Colosseum is in Rome. Water boils at one hundred "
         "degrees, and the capital of India is New Delhi. When Mary and John went to the store, John gave a drink to")
 
+def limit(check, dtype="float32"):
+    """The tolerance for a check; in bf16 and fp16, at least a few rounding steps."""
+    eps = torch.finfo(getattr(torch, dtype)).eps
+    return TOLERANCE[check] if dtype == "float32" else max(TOLERANCE[check], 10 * eps)
 
 def error(got, want):
     """Largest absolute difference, relative to the largest reference value."""
@@ -144,19 +148,22 @@ def table(results):
     def cell(entry, check):
         e = entry["errors"][check]
         text = " / ".join(f"{e[m]:.0e}" if e[m] else "exact" for m in ("eager", "compiled") if m in e)
-        return text if max(e.values()) <= TOLERANCE[check] else f"**{text}**"
+        return text if max(e.values()) <= limit(check, entry.get("dtype", "float32")) else f"**{text}**"
     lines = ["# Parity report", "",
              "How closely NeuroLens reproduces the stock Hugging Face model. Each number is the largest error found,",
              "relative to the largest reference value, as *eager / compiled*. fp32 can represent about 7 digits, so",
-             "about 1e-07 is rounding; *exact* means every bit is the same. **Bold** is above the tolerance.", "",
+             "about 1e-07 is rounding; bf16 only about 2, so 1e-02 is rounding there. *exact* means every bit is the same.",
+             "**Bold** is above the tolerance. Models are in fp32 unless marked bf16.", "",
              "| Model | " + " | ".join(c.capitalize() for c in checks) + " | Compiled vs eager |",
              "|" + "---|" * (len(checks) + 2)]
     for name, entry in sorted(results.items()):
         lines.append(f"| {name} | " + " | ".join(cell(entry, c) for c in checks) + f" | {cell(entry, 'compilation')} |")
     lines += ["", "## What is checked", "", "| Check | Compared | Tolerance |", "|---|---|---|"]
-    lines += [f"| {c.capitalize()} | {WHAT[c]} | {TOLERANCE[c]:.0e} |" for c in TOLERANCE]
+    lines += [f"| {c.capitalize()} | {WHAT[c]} | {TOLERANCE[c]:.0e} (bf16: {limit(c, 'bfloat16'):.0e}) |" for c in TOLERANCE]
     lines += ["", "The reference is the stock model with ordinary forward hooks and autograd. Eager patching and ablation cover",
               "every layer; compiled covers one site of each kind, because every site compiles its own program.", "",
+              "Qwen2.5 is bold in bf16 because the reference itself is imprecise there: at layer 22, `mlp_out` of the stock",
+              "eager bf16 model is 52% off fp32, while the stock compiled model and compiled NeuroLens are both 15% off.", "",
               "## Where it was measured", "", "| Model | Device | torch | transformers | NeuroLens | Date |", "|---|---|---|---|---|---|"]
     lines += [f"| {n} | " + " | ".join(e[k] for k in ("device", "torch", "transformers", "neurolens", "date")) + " |"
               for n, e in sorted(results.items())]
@@ -169,6 +176,7 @@ def main():
     p.add_argument("model", nargs="?")
     p.add_argument("--merge", nargs="+", default=[], help="add the entries of other result files")
     p.add_argument("--device", default="cpu")
+    p.add_argument("--dtype", default="float32", choices=["float32", "bfloat16"])
     p.add_argument("--out", type=Path, default=DOCS / "parity.json")
     args = p.parse_args()
     results = json.loads(args.out.read_text()) if args.out.exists() else {}
@@ -178,17 +186,18 @@ def main():
     if args.model:
         cfg = AutoConfig.from_pretrained(args.model)
         kw = {"attn_implementation": "eager"} if getattr(cfg, "attn_logit_softcapping", None) else {}
-        model = AutoModelForCausalLM.from_pretrained(args.model, dtype=torch.float32, **kw).to(args.device).eval()
+        model = AutoModelForCausalLM.from_pretrained(args.model, dtype=getattr(torch, args.dtype), **kw).to(args.device).eval()
         model.requires_grad_(False)
         errors = measure(model, AutoTokenizer.from_pretrained(args.model))
         device = torch.cuda.get_device_name() if args.device.startswith("cuda") else f"CPU ({platform.machine()})"
-        results[args.model] = {"errors": errors, "device": device, "torch": torch.__version__,
+        name = args.model + (" (bf16)" if args.dtype == "bfloat16" else "")
+        results[name] = {"errors": errors, "dtype": args.dtype, "device": device, "torch": torch.__version__,
                                "transformers": transformers.__version__, "neurolens": neurolens.__version__,
                                "date": time.strftime("%Y-%m-%d")}
         for check, by_mode in errors.items():
             worst = max(by_mode.values())
             shown = ", ".join(f"{m} {e:.1e}" for m, e in by_mode.items())
-            print(f"{check:12s} {'ok  ' if worst <= TOLERANCE[check] else 'HIGH'} {shown}")
+            print(f"{check:12s} {'ok  ' if worst <= limit(check, args.dtype) else 'HIGH'} {shown}")
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(results, indent=1) + "\n")

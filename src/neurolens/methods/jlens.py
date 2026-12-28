@@ -60,7 +60,7 @@ def jacobian_sums(h, prompt, layers, rows=None, batch_rows=1, skip_first=None, l
     for start in range(0, len(rows), batch_rows):
         chunk = rows[start:start + batch_rows]
         for l, g in zip(layers, _row_grads(out, inputs, chunk, target)):
-            S[l][start:start + len(chunk)] = g[:, src].sum(1)   # sum over (kept) sources
+            S[l][start:start + len(chunk)] = g[:, src].float().sum(1)   # sum over (kept) sources
     n = T * (T + 1) // 2 if skip_first is None else len(keep)
     return S, n
 
@@ -85,13 +85,13 @@ def jlens_decode(h, J, prompt, position=-1):
     taps = [(l, "resid_post") for l in J]
     _, acts = h.run(prompt, taps=taps)
     norm, unembed = _norm_and_unembed(h.model)
-    return {l: readout(h.model, acts[(l, "resid_post")][:, position] @ J[l].T) for l in J}
+    return {l: readout(h.model, acts[(l, "resid_post")][:, position].float() @ J[l].T) for l in J}
 
 @torch.no_grad()
 def jlens_vector(h, J_l, token_id): 
     """unit directon at layer l that the J lens associates with `token_id`"""
     _, unembed = _norm_and_unembed(h.model)
-    v = J_l.T @ unembed.weight[token_id]
+    v = J_l.T @ unembed.weight[token_id].to(J_l.dtype)
     return v / v.norm()
 
 def save_jlens(J, path, meta=None):

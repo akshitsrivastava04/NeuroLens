@@ -33,6 +33,24 @@ jobs:
         run: ruff check --select E9,F63,F7,F82 src tests examples benchmarks scripts
       - name: Tests without models
         run: pytest -q -m "not slow"
+  
+  oldest:
+    # the lowest versions pyproject.toml allows; the fast job above covers the newest ones
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install the oldest supported versions
+        run: |
+          pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -e ".[dev]" transformers==5.4.0
+          python -c "import torch, transformers; print(torch.__version__, transformers.__version__)"
+      - name: Tests without models
+        run: pytest -q -m "not slow"
 
   full:
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'

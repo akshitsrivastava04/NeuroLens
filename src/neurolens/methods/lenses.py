@@ -11,7 +11,7 @@ def _norm_and_unembed(model):
 def readout(model, x):
     """The model's own decoding of a residual: final norm, unembedding, final-logit soft-cap."""
     norm, unembed = _norm_and_unembed(model)
-    lg = unembed(norm(x))
+    lg = unembed(norm(x.to(unembed.weight.dtype)))
     cap = getattr(model.config, "final_logit_softcapping", None)
     return cap * torch.tanh(lg / cap) if cap else lg
 

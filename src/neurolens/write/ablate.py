@@ -8,7 +8,7 @@ def mean_activation(h, prompts, site, position=None):
         a = acts[site][0]
         if position is not None:
             a = a[[position]]
-        total += a.sum(0)
+        total += a.float().sum(0)
         count += a.shape[0]
     return total / count 
 
