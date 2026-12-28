@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "neurolens-interp"
-version = "0.1.1"
+version = "0.2.0"
 description = "Hook-free mechanistic interpretability harness built on graph rewriting"
 readme = "README.md"
 license = "Apache-2.0"

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/banner.svg" alt="NeuroLens — mechanistic interpretability by graph rewriting" width="100%">
+  <img src="https://raw.githubusercontent.com/akshitsrivastava04/NeuroLens/main/assets/banner.svg" alt="NeuroLens — mechanistic interpretability by graph rewriting" width="100%">
 </p>
 
 <p align="center">
@@ -11,7 +11,7 @@
 
 <p align="center"><b>Taps, patches, steering, gradients and lenses — written into the model's graph, not hung on it.</b></p>
 
-<img src="assets/divider.svg" width="100%">
+<img src="https://raw.githubusercontent.com/akshitsrivastava04/NeuroLens/main/assets/divider.svg" width="100%">
 
 ## ▚ What is this
 
@@ -26,7 +26,7 @@ becomes part of the program itself.
                     logits + activations ◄── run eager or torch.compile(fullgraph=True)
 ```
 
-- **Benchmarked against hooks:** the speed of compiled hooks on three models, reading, editing or taking gradients, with every result checked ([benchmark v1](benchmarks/v1.md)). Hooks added after `torch.compile` are silently ignored ([v0.1 benchmark](benchmarks/README.md)); NeuroLens has no such trap.
+- **Benchmarked against hooks:** the speed of compiled hooks on three models, reading, editing or taking gradients, with every result checked ([benchmark v1](https://github.com/akshitsrivastava04/NeuroLens/blob/main/benchmarks/v1.md)). Hooks added after `torch.compile` are silently ignored ([v0.1 benchmark](https://github.com/akshitsrivastava04/NeuroLens/blob/main/benchmarks/README.md)); NeuroLens has no such trap.
 
 What that buys you:
 
@@ -39,7 +39,7 @@ What that buys you:
 - **Export to serving.** Steering vectors, ablations, top heads, lenses, probes and layer scores export to [vLLM-Hook](https://github.com/IBM/vLLM-Hook)'s
   config format; steering and ablation reproduce **token-for-token** there (fp32).
 
-<img src="assets/divider.svg" width="100%">
+<img src="https://raw.githubusercontent.com/akshitsrivastava04/NeuroLens/main/assets/divider.svg" width="100%">
 
 ## ▚ Install
 
@@ -80,6 +80,8 @@ for layer, lg in per_layer.items():
     print(layer, top_tokens(tok, lg, k=3))
 ```
 
+**Notebooks:** [how the model picks the right name](https://github.com/akshitsrivastava04/NeuroLens/blob/main/examples/ioi.ipynb) (IOI) and [from a probe to a served model](https://github.com/akshitsrivastava04/NeuroLens/blob/main/examples/probe_to_export.ipynb).
+
 **Sites:** `embed`, `resid_pre`, `attn_out`, `resid_mid`, `mlp_out`, `resid_post` per layer,
 plus receiver sites `attn_in`, `mlp_in`, `readout_in` for edge-level work.
 Head-level sites `attn_q`, `attn_k`, `attn_v`, `attn_z` (per-head query, key, value and
@@ -87,7 +89,7 @@ attention output, shape `(1, heads, T, head_dim)`); patch a single head with
 `h.head_mask(T, [head])`. Neuron site `mlp_act` (the input of the MLP's down-projection, shape
 `(1, T, n_neurons)`); patch single neurons with `h.neuron_mask(T, [neuron])`.
 
-<img src="assets/divider.svg" width="100%">
+<img src="https://raw.githubusercontent.com/akshitsrivastava04/NeuroLens/main/assets/divider.svg" width="100%">
 
 **Public API:** the names in `neurolens.__all__` (e.g. `Harness`, `supported_families`,
 `activation_stats`, `Cancelled`). Everything else may change between minor versions.
@@ -131,7 +133,7 @@ J++ beats the J-lens by **+0.076 pass@100** (+0.045 to +0.109), with gains on mu
 multilingual and poetry, and by +0.032 pass@10 (+0.003 to +0.061), mostly from typo correction, where the
 plain logit lens is as good. It also beats the R-lens on both. LRP makes no measurable difference here, and
 Qwen's order-of-operations gain does not carry over. Only 17 to 23 items in each of multihop, multilingual
-and order-of-operations. Reproduce both with [`examples/jpp_lens_eval.py`](examples/jpp_lens_eval.py).
+and order-of-operations. Reproduce both with [`examples/jpp_lens_eval.py`](https://github.com/akshitsrivastava04/NeuroLens/blob/main/examples/jpp_lens_eval.py).
 
 **Tuned lens** on Qwen2.5-0.5B-Instruct: held-out KL to the final output is lower than the logit lens at
 **23/23 layers** (e.g. layer 0: 12.7 → 4.3 nats).
@@ -139,9 +141,9 @@ and order-of-operations. Reproduce both with [`examples/jpp_lens_eval.py`](examp
 **vLLM-Hook export:** a steering vector found in NeuroLens and served by vLLM-Hook's steer
 worker produces the identical greedy continuation, token for token (fp32, eager).
 Exported lenses and probes read the same there too: probabilities within 2e-3 (Qwen2.5-0.5B, fp32).
-See [`examples/probe_to_vllm_hook.py`](examples/probe_to_vllm_hook.py).
+See [`examples/probe_to_vllm_hook.py`](https://github.com/akshitsrivastava04/NeuroLens/blob/main/examples/probe_to_vllm_hook.py).
 
-<img src="assets/divider.svg" width="100%">
+<img src="https://raw.githubusercontent.com/akshitsrivastava04/NeuroLens/main/assets/divider.svg" width="100%">
 
 ## ▚ Supported models
 
@@ -173,14 +175,14 @@ pytest -q            # parity vs stock HF, plus every method, on Qwen and Llama
 
 Every method is checked against an independent reference: stock HF forwards, autograd,
 finite differences, exact patching, or the published formula.
-Measured errors per model, eager and compiled: [parity report](docs/parity.md).
+Measured errors per model, eager and compiled: [parity report](https://github.com/akshitsrivastava04/NeuroLens/blob/main/docs/parity.md).
 
-<img src="assets/divider.svg" width="100%">
+<img src="https://raw.githubusercontent.com/akshitsrivastava04/NeuroLens/main/assets/divider.svg" width="100%">
 
 ## ▚ Roadmap
 
-- **v0.1** — this release: hook-free core, 12 features above, Qwen + Llama.
-- **v0.2** — head-level sites, GPT-2 and Gemma adapters, integrated gradients, AtP\*,
+- **v0.1** — hook-free core, Qwen + Llama.
+- **v0.2** — this release: head-level sites, GPT-2 and Gemma adapters, integrated gradients, AtP\*,
   probe control tasks, J++ evaluation at larger scale.
 - **v0.3** — circuit extraction and faithfulness metrics, causal scrubbing, DAS,
   attribution graphs; attention patterns beyond the window of sliding-window models.
@@ -188,4 +190,4 @@ Measured errors per model, eager and compiled: [parity report](docs/parity.md).
 ## ▚ Acknowledgements and license
 
 NeuroLens is an independent implementation built on published methods: see
-[ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md). Apache-2.0, see [LICENSE](LICENSE).
+[ACKNOWLEDGEMENTS.md](https://github.com/akshitsrivastava04/NeuroLens/blob/main/ACKNOWLEDGEMENTS.md). Apache-2.0, see [LICENSE](https://github.com/akshitsrivastava04/NeuroLens/blob/main/LICENSE).
