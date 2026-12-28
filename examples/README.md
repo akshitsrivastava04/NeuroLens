@@ -5,6 +5,7 @@ All default to Qwen2.5-0.5B-Instruct (ungated; ~1 GB download).
 
 | Script | What it shows | Runtime |
 |---|---|---|
+| [`ioi.ipynb`](ioi.ipynb) | Notebook: how Qwen2.5 picks the right name in "John gave a drink to ...", with logit attribution, attention, patching and edges; the estimates are checked against exact patching | a few minutes, GPU or CPU |
 | [`probe_to_vllm_hook.py`](probe_to_vllm_hook.py) | Find a steering direction, export it, serve it in vLLM-Hook; `--compare --fp32` checks the outputs match token for token | ~2 min, GPU + vLLM-Hook |
 | [`check_vllm_hook_export.py`](check_vllm_hook_export.py) | Export a steering vector, a directional ablation, the top attention heads, a lens, a probe or the top layers, serve them in vLLM-Hook, and check they do the same there | ~2 min each, GPU + vLLM-Hook |
 | [`causal_trace.py`](causal_trace.py) | Causal tracing (ROME): which layers and tokens carry a fact; `--check` compares subjects | ~3 min GPU, longer on CPU |

@@ -11,3 +11,5 @@ scratch/
 attention.html
 acts/
 dist/
+.ipynb_checkpoints/
+ioi_attention.html
