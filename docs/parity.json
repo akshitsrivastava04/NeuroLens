@@ -190,5 +190,37 @@
   "transformers": "5.17.0",
   "neurolens": "0.1.1",
   "date": "2026-12-27"
+ },
+ "google/gemma-2-2b": {
+  "errors": {
+   "forward": {
+    "eager": 0.0,
+    "compiled": 2.1289662981871516e-05
+   },
+   "activation": {
+    "eager": 0.0,
+    "compiled": 1.5508985597989522e-06
+   },
+   "gradient": {
+    "eager": 0.0,
+    "compiled": 4.136657480557915e-06
+   },
+   "patching": {
+    "eager": 0.0,
+    "compiled": 1.2382131444610422e-06
+   },
+   "ablation": {
+    "eager": 0.0,
+    "compiled": 1.8169159829994896e-06
+   },
+   "compilation": {
+    "compiled": 4.136657480557915e-06
+   }
+  },
+  "device": "Tesla T4",
+  "torch": "2.16.0+cu132",
+  "transformers": "5.20.2",
+  "neurolens": "0.1.1",
+  "date": "2026-12-27"
  }
 }

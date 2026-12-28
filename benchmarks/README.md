@@ -1,3 +1,8 @@
+# Benchmarks
+
+- **[Benchmark v1](v1.md)**: stock HF, hooks and NeuroLens doing ten kinds of work on three models. Script: `bench_v1.py`, raw numbers: `v1.json`.
+- **The v0.1 benchmark**, below: what happens when hooks are added after compiling.
+
 # Benchmark: forward hooks vs graph rewriting
 
 `hooks_vs_rewrite.py` runs the same work four ways on the same model and checks every result

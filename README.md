@@ -26,7 +26,7 @@ becomes part of the program itself.
                     logits + activations ◄── run eager or torch.compile(fullgraph=True)
 ```
 
-- **Benchmarked against hooks:** same speed and memory as compiled hooks, but correct by construction: hooks added after `torch.compile` are silently ignored ([benchmark](benchmarks/README.md)).
+- **Benchmarked against hooks:** the speed of compiled hooks on three models, reading, editing or taking gradients, with every result checked ([benchmark v1](benchmarks/v1.md)). Hooks added after `torch.compile` are silently ignored ([v0.1 benchmark](benchmarks/README.md)); NeuroLens has no such trap.
 
 What that buys you:
 
