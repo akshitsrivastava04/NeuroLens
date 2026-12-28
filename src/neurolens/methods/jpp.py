@@ -55,7 +55,7 @@ def expert_jacobian_sums(h, prompt, layers, routers, skip_first=16, rows=None, b
         B = len(chunk)
         for l, g in zip(layers, _row_grads(out, inputs, chunk, target)):   
             per = torch.zeros(E, B, h.hidden, device=g.device)
-            per.index_add_(0, labels[l], g[:, keep].transpose(0, 1))     
+            per.index_add_(0, labels[l], g[:, keep].transpose(0, 1).float())     
             S[l][:, start:start + B] += per
     return S, counts
 

@@ -14,7 +14,7 @@ def input_attribution(h, prompt, metric):
     e, g = acts[EMBED][0].detach(), grads[EMBED][0].detach()
     return {
         "value": float(value),
-        "grad_x_input": (g * e).sum(-1),
+        "grad_x_input": (g.float() * e.float()).sum(-1),
         "saliency": g.norm(dim=-1)
     }
 
@@ -56,7 +56,7 @@ def integrated_gradients(h, prompt, metric, baseline="mean", keep_first=True, to
         """(t, metric, d metric / dt split by token) at one point of the path."""
         value, _, grads = h.run_with_grad(prompt, [EMBED], metric, patches={EMBED: (b + t * (x - b), None)})
         p.step()
-        return t, float(value), ((x - b) * grads[EMBED])[0].sum(-1).double()
+        return t, float(value), ((x - b).double() * grads[EMBED].double())[0].sum(-1)
 
     def piece(lo, mid, hi):
         """Simpson's rule on [lo, hi]; its error is what the scores miss of the real change."""

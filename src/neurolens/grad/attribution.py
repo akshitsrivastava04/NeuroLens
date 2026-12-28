@@ -17,6 +17,6 @@ def attribution_patching(h, clean, corrupt, sites, metric):
     scores = {}
     for s in sites: 
         delta = clean_acts[s] - corrupt_acts[s]
-        effect = (delta * grads[s]).sum(-1)
+        effect = (delta.float() * grads[s].float()).sum(-1)
         scores[s] = effect[0]
     return scores 

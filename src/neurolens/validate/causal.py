@@ -57,8 +57,9 @@ class CausalReport:
 
 def project_out(act, direction):
     """Remove the component of `act` along `direction` (last dimension)."""
-    d = direction / direction.norm()
-    return act - (act @ d).unsqueeze(-1) * d
+    x, d = act.float(), direction.float().to(act.device)
+    d = d / d.norm()
+    return (x - (x @ d).unsqueeze(-1) * d).to(act.dtype)
 
 @torch.no_grad()
 def direction_check(h, prompts, site, direction, metric, n_random=20, z_threshold=3.0, seed=0):

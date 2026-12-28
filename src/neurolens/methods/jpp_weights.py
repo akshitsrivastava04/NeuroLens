@@ -58,7 +58,7 @@ def transports(h, experts, items, position=-1):
         for l in layers:
             acts[l].append(a[(l, "resid_post")][0, it.position])
     return {
-        l: torch.einsum("efh,ph->pef", experts[l].to(h.device), torch.stack(acts[l]))
+        l: torch.einsum("efh,ph->pef", experts[l].to(h.device), torch.stack(acts[l]).float())
         for l in layers
     }
 
@@ -68,7 +68,7 @@ def expert_logits(h, T):
     logits of the weighted transport times a positive per-item scalar (same ranks)."""
     norm, unembed = _norm_and_unembed(h.model)
     assert "RMSNorm" in type(norm).__name__, "linear trick needs an RMSNorm-then-linear head"
-    return unembed(T * norm.weight).float()
+    return unembed((T * norm.weight).to(unembed.weight.dtype)).float()
 
 def combine_logits(L, w):
     return torch.einsum("e,pev->pv", w, L)

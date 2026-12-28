@@ -30,7 +30,7 @@ def edge_attribution_patching(h, clean, corrupt, metric):
 
     dA = torch.stack([(corrupt_acts[s] - clean_acts[s])[0] for s in S])    
     G = torch.stack([grads[r][0] for r in R])                               
-    scores = torch.einsum("sth,rth->sr", dA, G)
+    scores = torch.einsum("sth,rth->sr", dA.float(), G.float())
     causal = torch.tensor([[_order(s) < _order(r) for r in R] for s in S], device=scores.device)
     return scores.masked_fill(~causal, float("nan")), S, R
 

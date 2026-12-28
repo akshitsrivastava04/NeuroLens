@@ -50,7 +50,7 @@ pip install neurolens-interp
 
 From source: `git clone https://github.com/akshitsrivastava04/NeuroLens && pip install -e NeuroLens`
 
-Python 3.10+, PyTorch, Transformers. A GPU helps for Jacobian methods; everything runs on CPU.
+Python 3.10+, PyTorch 2.8+, Transformers 5.4+. Models can be in fp32 or bf16; use fp32 when you need exact numbers. A GPU helps for Jacobian methods; everything runs on CPU.
 
 ## ▚ Quickstart
 

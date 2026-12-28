@@ -17,6 +17,7 @@ class Harness:
         self.device = next(model.parameters()).device
         self.compile = compile 
         self.adapter = get_adapter(model)
+        self.dtype = self.adapter.module(model, "embed").weight.dtype
 
         if getattr(model.config, "attn_logit_softcapping", None) and model.config._attn_implementation != "eager":
             raise ValueError(f"{model.config.model_type} uses attention soft-capping, which only eager attention "
@@ -146,25 +147,29 @@ class Harness:
     @torch.no_grad()
     def check_adapter(self, prompt="The capital of India is", rtol=1e-3):
         """
-        embed + other stream input + every attn_out / mlp_out must equaal the final residual. 
+        In every layer, the stream coming in + attn_out + mlp_out must equal the stream going out.
 
-        A wrong adapter (module paths, post-norms, position embeddings) fails here,  not inside a method
+        A wrong adapter (module paths, post-norms, position embeddings) fails here, not inside a method.
+        The limit is per token, and allows for the model's own rounding in bf16 and fp16.
         """
-        L = self.n_layers
-        comps = [(l, s) for l in range(L) for s in ("attn_out", "mlp_out")]
-        last = (L - 1, "resid_post")
-        _, acts = self.run(prompt, taps=[(0, "embed")] + comps + [last])
+        rtol = max(rtol, 2 * torch.finfo(self.dtype).eps)
+        sites = [(l, s) for l in range(self.n_layers) for s in ("attn_out", "mlp_out", "resid_post")]
+        _, acts = self.run(prompt, taps=[(0, "embed")] + sites)
         ids, _ = self._encode(prompt)
-        total = acts[(0, "embed")] + sum(acts[k] for k in comps) 
+        stream = acts[(0, "embed")].float()
         for v in self.adapter.stream_inputs(self.model, ids).values():
-            total = total + v 
-        ref = acts[last]
-        err = (total - ref).abs().max().item()
-        if err > rtol * ref.abs().max().item():
-            raise ValueError(f"adapter check failed for {self.model.config.model_type}: components miss "
-                             f"the residual stream by {err:.3g}; check the adapter's module paths, "
-                             "post-norms and stream inputs")
-        return err
+            stream = stream + v.float()
+        worst = 0.0
+        for l in range(self.n_layers):
+            attn, mlp, after = (acts[(l, s)].float() for s in ("attn_out", "mlp_out", "resid_post"))
+            err = (stream + attn + mlp - after).abs().amax(-1)
+            size = torch.stack([stream, attn, mlp, after]).abs().amax((0, -1))
+            if (err > rtol * size).any():
+                raise ValueError(f"adapter check failed for {self.model.config.model_type}: in layer {l} the components "
+                                 f"miss the residual stream by {(err / size).max().item():.1%}; check the adapter's "
+                                 "module paths, post-norms and stream inputs")
+            worst, stream = max(worst, err.max().item()), after
+        return worst
     
     def forward_with_deltas(self, prompt, taps, add_sites, lrp=None, patches=None):
         """
@@ -177,8 +182,8 @@ class Harness:
         for site in patch_sites:
             value, positions = patches[site]
             m = positions.to(self.device) if torch.is_tensor(positions) else self._mask(seq, positions)
-            args += [value.detach(), m]
-        deltas = {s: torch.zeros(self._site_shape(s, seq), device=self.device, requires_grad=True) for s in add_sites}
+            args += [value.detach().to(self.device, self.dtype), m]
+        deltas = {s: torch.zeros(self._site_shape(s, seq), device=self.device, dtype=self.dtype, requires_grad=True) for s in add_sites}
         prog = self._program(taps, patch_sites, add_sites, ids, mask, lrp=lrp)
         logits, *acts = prog(ids, mask, *args, *deltas.values())
         return logits, dict(zip(taps, acts)), deltas 
@@ -197,18 +202,18 @@ class Harness:
         for site in patch_sites:
             value, positions = patches[site]
             m = positions.to(self.device) if torch.is_tensor(positions) else self._mask(seq, positions)
-            args += [value, m]
+            args += [value.to(self.device, self.dtype), m]
 
         for site in add_sites:
             vec, positions = adds[site]
-            vec = vec.to(self.device)
+            vec = vec.to(self.device, self.dtype)
             m = positions.to(self.device) if torch.is_tensor(positions) else self._mask(seq, positions)
             args.append(m.to(vec.dtype) * vec)
 
         proj_sites = list(projects)
         for site in proj_sites:
             d = projects[site].to(self.device)
-            args.append(d / d.norm())                       
+            args.append((d.float() / d.float().norm()).to(self.dtype))                       
 
         prog = self._program(taps, patch_sites, add_sites, ids, mask, proj_sites=proj_sites, lrp=lrp)
         logits, *acts = prog(ids, mask, *args)

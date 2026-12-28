@@ -20,6 +20,7 @@ class TunedLens(nn.Module):
             nn.init.zeros_(t.bias)
 
     def forward(self, layer, h):
+        h = h.float()
         return h + self.translators[str(layer)](h)
 
 def _taps(layers):
@@ -41,11 +42,11 @@ def train_tuned_lens(h, prompts, layers=None, epochs=3, lr=1e-3, skip_first=1, s
         total = 0.0
         for prompt in prompts:
             logits, acts = h.run(prompt, taps=_taps(layers))                 
-            target = logits[0, skip_first:].log_softmax(-1)
+            target = logits[0, skip_first:].float().log_softmax(-1)
             opt.zero_grad()
             for l in layers:                                                
                 x = acts[(l, "resid_post")][0, skip_first:]                 
-                logq = readout(h.model, lens(l, x)).log_softmax(-1)
+                logq = readout(h.model, lens(l, x)).float().log_softmax(-1)
                 loss = F.kl_div(logq, target, log_target=True, reduction="batchmean") / len(layers)
                 loss.backward()
                 total += loss.item()
@@ -68,12 +69,12 @@ def lens_kl(h, prompts, lens=None, layers=None, skip_first=1):
     sums, n = {l: 0.0 for l in layers}, 0 
     for prompt in prompts: 
         logits, acts = h.run(prompt, taps=_taps(layers))
-        target = logits[0, skip_first:].log_softmax(-1)
+        target = logits[0, skip_first:].float().log_softmax(-1)
         for l in layers:
             x = acts[(l, "resid_post")][0, skip_first:]
             if lens is not None: 
                 x = lens(l, x)
-            logq = readout(h.model, x).log_softmax(-1)
+            logq = readout(h.model, x).float().log_softmax(-1)
             sums[l] += F.kl_div(logq, target, log_target=True, reduction="sum").item()
         n += target.shape[0]
     return {l: s / n for l, s in sums.items()}
